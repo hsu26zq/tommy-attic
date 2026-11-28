@@ -43,7 +43,7 @@ function Kids({ open, children }: { open: boolean; children: () => React.ReactNo
   );
 }
 
-export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteSummary[] | null; open: boolean; onClose: () => void; onHide: () => void }) {
+export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteSummary[] | null; open: boolean; onClose: (silent?: boolean) => void; onHide: () => void }) {
   const router = useRouter();
   const path = usePathname();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -66,7 +66,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   }, [menu]);
 
   useEffect(() => setExpanded(loadExpanded()), []);
-  useEffect(() => onClose(), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => onClose(true), [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byId = useMemo(() => new Map((notes ?? []).map((n) => [n.id, n])), [notes]);
   const children = useMemo(() => {
@@ -290,7 +290,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
 
   return (
     <>
-      <div className={`sidebar-backdrop ${open ? "show" : ""}`} onClick={onClose} />
+      <div className={`sidebar-backdrop ${open ? "show" : ""}`} onClick={() => onClose()} />
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="side-actions">
           <div className="side-row">

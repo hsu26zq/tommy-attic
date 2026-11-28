@@ -91,7 +91,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
     <WorkspaceCtx.Provider value={ctxValue}>
       <div className={`app ${hidden ? "side-hidden" : ""}`}>
         <div className="side-peek" aria-hidden />
-        <Sidebar notes={notes} open={sideOpen} onClose={() => { drawerClose(); setSideOpen(false); }} onHide={() => setHidden(true)} />
+        <Sidebar notes={notes} open={sideOpen} onClose={(silent) => { if (!silent && sideOpen) drawerClose(); setSideOpen(false); }} onHide={() => setHidden(true)} />
         <main className="main">
           {error && <div className="banner">{error}</div>}
           {children}
