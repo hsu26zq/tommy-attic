@@ -11,13 +11,13 @@ function play(name: string, volume: number) {
   } catch {}
 }
 
-export const drawerOpen = () => play("drawer-open", 0.5);
-export const drawerClose = () => play("drawer-close", 0.5);
+export const drawerOpen = () => play("drawer-open", 0.17);
+export const drawerClose = () => play("drawer-close", 0.17);
 
 let lastFlip = 0;
 export function pageFlip() {
   const now = Date.now();
   if (now - lastFlip < 150) return;
   lastFlip = now;
-  play("page-flip", 0.6);
+  play("page-flip", 0.2);
 }
