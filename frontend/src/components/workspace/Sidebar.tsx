@@ -1,5 +1,5 @@
 "use client";
-import { pageFlip } from "@/lib/sounds";
+import { pageFlip, trashToss, trashOpen } from "@/lib/sounds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -138,6 +138,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   };
 
   async function trash(id: string) {
+    trashToss();
     await api(`/notes/${id}`, { method: "DELETE" });
     forgetNote(id);
     notesChanged();
@@ -342,7 +343,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
           )}
         </div>
         <div className="side-bottom">
-          <Link href="/edit/trash" className={`side-link ${path === "/edit/trash" ? "active" : ""}`}>Trash</Link>
+          <Link href="/edit/trash" onClick={trashOpen} className={`side-link ${path === "/edit/trash" ? "active" : ""}`}>Trash</Link>
         </div>
       </aside>
       {menu && target && (

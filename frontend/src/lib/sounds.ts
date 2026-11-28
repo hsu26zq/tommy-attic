@@ -4,6 +4,8 @@ const SETS = {
   open: ["open-1", "open-2"],
   close: ["close-1", "close-2", "close-3"],
   page: ["page-1", "page-2", "page-3", "page-4"],
+  trash: ["trash-1"],
+  bin: ["bin-1"],
 } as const;
 const VOLUME = 0.5;
 
@@ -69,3 +71,6 @@ export function pageFlip() {
   lastFlip = now;
   play(SETS.page);
 }
+
+export const trashToss = () => play(SETS.trash);
+export const trashOpen = () => play(SETS.bin);
