@@ -139,7 +139,7 @@ export default function TableView({ db, rows, editable, saveColumns, addOption, 
   );
 
   const nameW = widthOf("title", NAME_W);
-  const total = (editable ? 22 + 40 : 0) + nameW + db.columns.reduce((t, c) => t + widthOf(c.id, COL_W), 0);
+  const total = (editable ? 22 : 0) + nameW + db.columns.reduce((t, c) => t + widthOf(c.id, COL_W), 0);
 
   return (
     <>
@@ -150,7 +150,6 @@ export default function TableView({ db, rows, editable, saveColumns, addOption, 
             {editable && <col style={{ width: 22 }} />}
             <col style={{ width: nameW }} />
             {db.columns.map((c) => <col key={c.id} style={{ width: widthOf(c.id, COL_W) }} />)}
-            {editable && <col style={{ width: 40 }} />}
           </colgroup>
           <thead>
             <tr>
@@ -184,7 +183,6 @@ export default function TableView({ db, rows, editable, saveColumns, addOption, 
                   )}
                 </th>
               ))}
-              {editable && <th className="db-add-col" />}
             </tr>
           </thead>
           <tbody>
@@ -258,7 +256,6 @@ export default function TableView({ db, rows, editable, saveColumns, addOption, 
                     )}
                   </td>
                 ))}
-                {editable && <td />}
               </tr>
             ))}
           </tbody>

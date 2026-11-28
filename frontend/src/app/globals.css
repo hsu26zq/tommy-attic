@@ -815,3 +815,6 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .tree-item.drop-after { box-shadow: inset 0 -1px 0 var(--red); }
 .db-table tr.drop-before td { box-shadow: inset 0 1px 0 var(--red); }
 .db-table tr.drop-after td { box-shadow: inset 0 -1px 0 var(--red); }
+
+/* drag a page onto Trash */
+.side-link.trash-over { background: rgba(240, 90, 90, 0.12); color: rgb(240, 90, 90); box-shadow: inset 0 0 0 1px rgba(240, 90, 90, 0.4); }

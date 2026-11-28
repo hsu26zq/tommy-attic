@@ -52,6 +52,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; zone: Zone } | null>(null);
+  const [overTrash, setOverTrash] = useState(false);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -118,6 +119,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   }
 
   async function create(parent_id: string | null, position?: number) {
+    pageFlip();
     const note = await api<NoteSummary>("/notes", { method: "POST", body: JSON.stringify({ parent_id, position }) });
     if (parent_id) expand(parent_id);
     notesChanged();
@@ -343,7 +345,28 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
           )}
         </div>
         <div className="side-bottom">
-          <Link href="/edit/trash" onClick={trashOpen} className={`side-link ${path === "/edit/trash" ? "active" : ""}`}>Trash</Link>
+          <Link
+            href="/edit/trash"
+            onClick={trashOpen}
+            className={`side-link ${path === "/edit/trash" ? "active" : ""} ${overTrash ? "trash-over" : ""}`}
+            onDragOver={(e) => {
+              if (!dragId) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (!overTrash) setOverTrash(true);
+            }}
+            onDragLeave={() => setOverTrash(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOverTrash(false);
+              const id = dragId;
+              setDragId(null);
+              setDrop(null);
+              if (id) trash(id);
+            }}
+          >
+            Trash
+          </Link>
         </div>
       </aside>
       {menu && target && (
