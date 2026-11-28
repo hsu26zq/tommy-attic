@@ -1,4 +1,5 @@
 "use client";
+import { pageFlip } from "@/lib/sounds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -263,7 +264,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
             }}
           />
         ) : (
-          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
+          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onClick={pageFlip} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
             <span className="tree-title">{n.title || "Untitled"}</span>
           </Link>
         )}

@@ -10,6 +10,7 @@ import Sidebar from "./Sidebar";
 import SearchDialog from "./SearchDialog";
 import Shortcuts from "./Shortcuts";
 import { PanelIcon } from "./icons";
+import { drawerOpen, drawerClose } from "@/lib/sounds";
 
 type Ctx = { notes: NoteSummary[] | null; openSidebar: () => void; hidden: boolean; setHidden: (h: boolean) => void };
 const WorkspaceCtx = createContext<Ctx>({ notes: null, openSidebar: () => {}, hidden: false, setHidden: () => {} });
@@ -25,6 +26,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
   const [sideOpen, setSideOpen] = useState(false);
   const [hidden, setHiddenState] = useState(false);
   const setHidden = useCallback((h: boolean) => {
+    (h ? drawerClose : drawerOpen)();
     setHiddenState(h);
     try {
       localStorage.setItem(HIDDEN_KEY, h ? "1" : "");
@@ -81,7 +83,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
   }, [session, load]);
 
   // one stable value, so pages and links only redraw when something they use changes
-  const ctxValue = useMemo(() => ({ notes, openSidebar: () => setSideOpen(true), hidden, setHidden }), [notes, hidden, setHidden]);
+  const ctxValue = useMemo(() => ({ notes, openSidebar: () => { drawerOpen(); setSideOpen(true); }, hidden, setHidden }), [notes, hidden, setHidden]);
 
   if (!ready || !session) return null;
 
@@ -89,7 +91,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
     <WorkspaceCtx.Provider value={ctxValue}>
       <div className={`app ${hidden ? "side-hidden" : ""}`}>
         <div className="side-peek" aria-hidden />
-        <Sidebar notes={notes} open={sideOpen} onClose={() => setSideOpen(false)} onHide={() => setHidden(true)} />
+        <Sidebar notes={notes} open={sideOpen} onClose={() => { drawerClose(); setSideOpen(false); }} onHide={() => setHidden(true)} />
         <main className="main">
           {error && <div className="banner">{error}</div>}
           {children}
