@@ -83,5 +83,5 @@ export function autoIcon(title: string, markdown: string, content: unknown): str
   if (has("codeBlock") * 2 >= text && has("codeBlock")) return "💻";
   const hasWords = /[\p{L}\p{N}]/u.test(body) || (t && t !== "untitled");
   if (hasWords || types.some((x) => ["drawing", "pdf", "embed", "table"].includes(x))) return "📝";
-  return "📄"; // an empty page still gets an icon
+  return null;
 }
