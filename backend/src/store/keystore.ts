@@ -13,7 +13,7 @@ const SERVICE = "tommy-attic";
 const run = (cmd: string, args: string[], input?: string) =>
   execFileSync(cmd, args, { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], windowsHide: true }).trim();
 
-function fileFor(installId: string) {
+export function fileFor(installId: string) {
   const base =
     platform() === "win32"
       ? join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "TommyAttic")

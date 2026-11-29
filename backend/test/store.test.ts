@@ -173,7 +173,8 @@ describe("backup, export and recovery", () => {
 describe("a new machine", () => {
   it("starts locked without the master key and opens with the recovery key", async () => {
     const w = JSON.parse(readFileSync(join(process.env.DATA_DIR!, "keys.json"), "utf8"));
-    const keyFile = join(process.env.XDG_CONFIG_HOME!, "tommy-attic", `master-${w.install}.key`);
+    const { fileFor } = await import("../src/store/keystore.js");
+    const keyFile = fileFor(w.install);
     expect(existsSync(keyFile)).toBe(true);
     rmSync(keyFile);
     expect(keys.startKeys()).toBe("locked");

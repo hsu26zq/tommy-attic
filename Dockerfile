@@ -14,7 +14,7 @@ RUN cd frontend && NEXT_PUBLIC_MODE=local DOCKER_BUILD=1 NEXT_TELEMETRY_DISABLED
 RUN cd backend && npx esbuild src/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=/app/server.cjs --define:process.env.TA_VERSION=\"selfhost\" \
       --external:better-sqlite3-multiple-ciphers --define:import.meta.url=__ta_import_meta_url \
       --banner:js='const __ta_import_meta_url = require("node:url").pathToFileURL(__filename).href;' \
- && mkdir -p /app/node_modules && for p in better-sqlite3-multiple-ciphers bindings file-uri-to-path; do cp -r node_modules/$p /app/node_modules/; done \
+ && mkdir -p /app/node_modules && cp -r node_modules/better-sqlite3-multiple-ciphers /app/node_modules/ \
  && rm -rf /app/node_modules/better-sqlite3-multiple-ciphers/deps /app/node_modules/better-sqlite3-multiple-ciphers/src
 
 FROM node:22-bookworm-slim

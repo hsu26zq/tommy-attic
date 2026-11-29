@@ -36,7 +36,7 @@ await build({
 });
 const nm = join(app, "node_modules");
 mkdirSync(nm, { recursive: true });
-for (const pkg of ["better-sqlite3-multiple-ciphers", "bindings", "file-uri-to-path"]) {
+for (const pkg of ["better-sqlite3-multiple-ciphers"]) {
   const src = join(root, "backend", "node_modules", pkg);
   const skip = new Set(["deps", "src", "docs", "test"]); // sources only needed to compile; the prebuilt module is in build/
   if (existsSync(src)) cpSync(src, join(nm, pkg), { recursive: true, filter: (p) => !skip.has(p.slice(src.length + 1).split(/[\\/]/)[0]) });
