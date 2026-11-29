@@ -1,9 +1,9 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { createHash, randomBytes } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
 import { requireOwner, type AuthVars } from "../auth.js";
-import { env } from "../env.js";
+import { db } from "../local/db.js";
+import { makeLoginToken, useSetupCode } from "../local/session.js";
 
 // QR login (like WhatsApp Web):
 //  1. The computer asks for a login and shows a QR code.
@@ -14,10 +14,7 @@ import { env } from "../env.js";
 const qr = new Hono<{ Variables: AuthVars }>();
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
-function admin() {
-  if (!env.supabaseSecretKey) throw new HTTPException(503, { message: "QR login isn't set up yet (missing SUPABASE_SECRET_KEY)" });
-  return createClient(env.supabaseUrl, env.supabaseSecretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-}
+const admin = () => db;
 
 // Step 1 — computer: start a request
 qr.post("/start", async (c) => {
@@ -75,10 +72,8 @@ qr.get("/:id", requireOwner, async (c) => {
 
 // Step 2 — phone: approve. Requires a fresh Face ID / passkey check from the last 3 minutes.
 qr.post("/:id/approve", requireOwner, async (c) => {
-  const jwt = (c.req.header("Authorization") ?? "").slice(7);
-  const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString());
-  const lastAuth = Math.max(0, ...((claims.amr ?? []) as { timestamp: number }[]).map((a) => a.timestamp ?? 0));
-  if (Date.now() / 1000 - lastAuth > 180) {
+  // the phone must have just confirmed with Face ID (a passkey login in the last 3 minutes)
+  if (Date.now() - Date.parse(c.var.session.last_auth_at) > 180_000) {
     throw new HTTPException(401, { message: "Confirm with Face ID first" });
   }
 
@@ -88,44 +83,24 @@ qr.post("/:id/approve", requireOwner, async (c) => {
   if (req.status !== "pending") throw new HTTPException(409, { message: "This QR code was already used" });
   if (new Date(req.expires_at) < new Date()) throw new HTTPException(410, { message: "This QR code expired. Refresh it on the computer." });
 
-  // Create a one-time login for the owner (no email is sent)
-  const email = c.var.user.email!;
-  const { data: link, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
-  if (error || !link.properties?.hashed_token) throw new HTTPException(500, { message: error?.message ?? "Couldn't create login" });
-
+  // A one-time login for the computer (it picks it up when it next checks)
   const { error: upErr } = await db
     .from("login_requests")
-    .update({ status: "approved", token_hash: link.properties.hashed_token })
+    .update({ status: "approved", token_hash: makeLoginToken() })
     .eq("id", req.id)
     .eq("status", "pending");
   if (upErr) throw new HTTPException(500, { message: upErr.message });
   return c.json({ ok: true });
 });
 
-// New passkey: a one-time setup code (set in the database, expires in 30 minutes) logs you in once
-// so this phone can register a fresh passkey. The code is wiped as soon as it's used.
+// New passkey: a one-time setup link logs you in once so this phone can save a passkey.
 qr.post("/setup", async (c) => {
   const { code } = await c.req.json().catch(() => ({ code: "" }));
   if (typeof code !== "string" || code.length < 20) throw new HTTPException(400, { message: "This setup link isn't valid" });
-  const db = admin();
-  const { data: s } = await db.from("settings").select("owner_id,setup_code_hash,setup_expires_at").eq("id", 1).maybeSingle();
-  if (!s?.setup_code_hash || s.setup_code_hash !== hash(code)) throw new HTTPException(403, { message: "This setup link isn't valid or was already used" });
-  if (!s.setup_expires_at || new Date(s.setup_expires_at) < new Date()) throw new HTTPException(410, { message: "This setup link expired" });
-
-  // Use it up first, so it can never work twice
-  const { data: used } = await db
-    .from("settings")
-    .update({ setup_code_hash: null, setup_expires_at: null })
-    .eq("id", 1)
-    .eq("setup_code_hash", hash(code))
-    .select("id");
-  if (!used?.length) throw new HTTPException(403, { message: "This setup link was already used" });
-
-  const { data: owner } = await db.auth.admin.getUserById(s.owner_id);
-  if (!owner?.user?.email) throw new HTTPException(500, { message: "Owner account not found" });
-  const { data: link, error } = await db.auth.admin.generateLink({ type: "magiclink", email: owner.user.email });
-  if (error || !link.properties?.hashed_token) throw new HTTPException(500, { message: error?.message ?? "Couldn't create login" });
-  return c.json({ tokenHash: link.properties.hashed_token });
+  const r = useSetupCode(code);
+  if (r === "expired") throw new HTTPException(410, { message: "This setup link expired" });
+  if (r !== "ok") throw new HTTPException(403, { message: "This setup link isn't valid or was already used" });
+  return c.json({ tokenHash: makeLoginToken() });
 });
 
 export default qr;
