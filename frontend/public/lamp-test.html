@@ -1,0 +1,117 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pick a lamp</title>
+<style>
+  body { margin: 0; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; background: #fcfcfb; color: #1d1d1f; transition: background .4s, color .4s; }
+  body.dark { background: #000; color: #e8e6e3; }
+  h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 28px 0 4px; }
+  p.sub { text-align: center; color: #888; margin: 0 0 24px; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; max-width: 1100px; margin: 0 auto 60px; padding: 0 20px; }
+  .card { position: relative; height: 210px; border: 1px solid rgba(128,128,128,.25); border-radius: 12px; overflow: hidden; cursor: pointer; user-select: none; background: rgba(128,128,128,.04); }
+  .num { position: absolute; left: 10px; top: 8px; font-size: 13px; color: #888; font-weight: 600; z-index: 3; }
+  .name { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: #888; z-index: 3; }
+  .ico { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 2; color: #3a3a3c; transition: color .3s; }
+  body.dark .ico { color: #d1d1d6; }
+  .ico svg { display: block; }
+  .bulb { transition: fill .3s; fill: #8e8e93; }
+  .card.on .bulb { fill: #fff2b8; }
+  .beam { position: absolute; left: 50%; transform: translateX(-50%); z-index: 1; pointer-events: none; opacity: 0; }
+  .card.on .beam { opacity: 1; }
+  /* beam shapes */
+  .cone { top: 58px; width: 170px; height: 150px; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, rgba(255,220,120,.55), rgba(255,220,120,0)); }
+  .narrow { top: 58px; width: 90px; height: 150px; clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, rgba(255,236,170,.65), rgba(255,236,170,0)); }
+  .wide { top: 56px; width: 230px; height: 160px; clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, rgba(255,210,110,.45), rgba(255,210,110,0)); }
+  .halo { top: 18px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(255,214,107,.55), rgba(255,214,107,0) 65%); }
+  .pool { top: 30px; width: 190px; height: 180px; background: radial-gradient(ellipse at 50% 20%, rgba(255,228,150,.5), rgba(255,228,150,0) 60%); }
+  .cool { top: 58px; width: 170px; height: 150px; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, rgba(200,225,255,.55), rgba(200,225,255,0)); }
+  .side { top: 52px; width: 200px; height: 150px; clip-path: polygon(30% 0, 45% 0, 100% 100%, 20% 100%); background: linear-gradient(to bottom, rgba(255,220,120,.5), rgba(255,220,120,0)); left: 58%; }
+  .flame { top: 10px; width: 110px; height: 130px; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, rgba(255,170,70,.55), rgba(255,170,70,0) 60%); }
+  .strip { top: 56px; width: 180px; height: 150px; background: linear-gradient(to bottom, rgba(255,240,200,.55), rgba(255,240,200,0)); clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+  .ring { top: 14px; width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0) 30%, rgba(255,214,107,.45) 42%, rgba(255,214,107,0) 62%); }
+  /* on / off animations */
+  .card.on .a-fade { animation: fadeOn .5s ease forwards; } .card.off .a-fade { animation: fadeOff .4s ease forwards; }
+  .card.on .a-slow { animation: fadeOn 1.4s ease forwards; } .card.off .a-slow { animation: fadeOff 1s ease forwards; }
+  .card.on .a-flicker { animation: flicker .9s steps(1) forwards; } .card.off .a-flicker { animation: fadeOff .25s ease forwards; }
+  .card.on .a-flash { animation: flash .6s ease forwards; } .card.off .a-flash { animation: fadeOff .3s ease forwards; }
+  .card.on .a-grow { animation: grow .55s cubic-bezier(.2,.8,.2,1) forwards; transform-origin: 50% 0; } .card.off .a-grow { animation: shrink .4s ease forwards; transform-origin: 50% 0; }
+  .card.on .a-pulse { animation: fadeOn .4s ease forwards, breathe 2.4s ease-in-out .4s infinite; } .card.off .a-pulse { animation: fadeOff .4s ease forwards; }
+  .card.on .a-snap { animation: none; opacity: 1; } .card.off .a-snap { animation: none; opacity: 0; }
+  .card.on .a-warm { animation: warm 1s ease forwards; } .card.off .a-warm { animation: fadeOff .6s ease forwards; }
+  .card.on .a-blur { animation: unblur .7s ease forwards; } .card.off .a-blur { animation: reblur .5s ease forwards; }
+  .card.on .a-dip { animation: dip .8s ease forwards; } .card.off .a-dip { animation: fadeOff .35s ease forwards; }
+  @keyframes fadeOn { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes fadeOff { from { opacity: 1 } to { opacity: 0 } }
+  @keyframes flicker { 0% { opacity: 0 } 10% { opacity: .8 } 18% { opacity: .1 } 30% { opacity: .9 } 38% { opacity: .3 } 55% { opacity: 1 } 100% { opacity: 1 } }
+  @keyframes flash { 0% { opacity: 0; filter: brightness(1) } 25% { opacity: 1; filter: brightness(1.8) } 100% { opacity: 1; filter: brightness(1) } }
+  @keyframes grow { from { opacity: 0; transform: translateX(-50%) scaleY(.1) } to { opacity: 1; transform: translateX(-50%) scaleY(1) } }
+  @keyframes shrink { from { opacity: 1; transform: translateX(-50%) scaleY(1) } to { opacity: 0; transform: translateX(-50%) scaleY(.1) } }
+  @keyframes breathe { 0%,100% { opacity: 1 } 50% { opacity: .7 } }
+  @keyframes warm { 0% { opacity: 0; filter: hue-rotate(-25deg) saturate(2) } 100% { opacity: 1; filter: none } }
+  @keyframes unblur { from { opacity: 0; filter: blur(14px) } to { opacity: 1; filter: blur(0) } }
+  @keyframes reblur { from { opacity: 1; filter: blur(0) } to { opacity: 0; filter: blur(14px) } }
+  @keyframes dip { 0% { opacity: 0 } 30% { opacity: 1 } 50% { opacity: .55 } 100% { opacity: 1 } }
+</style></head>
+<body>
+<h1>Click a lamp to turn it on and off</h1>
+<p class="sub">Tell me one number. The page goes dark when any lamp is off.</p>
+<div class="grid" id="g"></div>
+<script>
+// icons: drawn with currentColor; the part with class "bulb" lights up
+const I = {
+  dome: '<svg width="44" height="48" viewBox="0 0 44 48"><line x1="22" y1="0" x2="22" y2="18" stroke="currentColor" stroke-width="1.4"/><path d="M8 34 Q8 18 22 18 Q36 18 36 34 Z" fill="currentColor"/><circle class="bulb" cx="22" cy="38" r="4"/></svg>',
+  bare: '<svg width="30" height="50" viewBox="0 0 30 50"><line x1="15" y1="0" x2="15" y2="20" stroke="currentColor" stroke-width="1.4"/><rect x="11" y="20" width="8" height="7" rx="1.5" fill="currentColor"/><circle class="bulb" cx="15" cy="36" r="9" stroke="currentColor" stroke-width="1.4"/></svg>',
+  edison: '<svg width="30" height="52" viewBox="0 0 30 52"><line x1="15" y1="0" x2="15" y2="16" stroke="currentColor" stroke-width="1.4"/><rect x="10" y="16" width="10" height="8" rx="1.5" fill="currentColor"/><path class="bulb" d="M15 24 C4 28 4 44 15 50 C26 44 26 28 15 24 Z" stroke="currentColor" stroke-width="1.4"/><path d="M12 30 L15 40 L18 30" stroke="currentColor" stroke-width="1" fill="none"/></svg>',
+  cone: '<svg width="44" height="46" viewBox="0 0 44 46"><line x1="22" y1="0" x2="22" y2="16" stroke="currentColor" stroke-width="1.4"/><path d="M16 16 H28 L38 38 H6 Z" fill="currentColor"/><ellipse class="bulb" cx="22" cy="40" rx="6" ry="3"/></svg>',
+  drum: '<svg width="44" height="50" viewBox="0 0 44 50"><rect x="8" y="6" width="28" height="18" rx="2" fill="currentColor"/><line x1="22" y1="24" x2="22" y2="42" stroke="currentColor" stroke-width="2"/><rect x="12" y="42" width="20" height="4" rx="2" fill="currentColor"/><circle class="bulb" cx="22" cy="27" r="3.5"/></svg>',
+  desk: '<svg width="50" height="50" viewBox="0 0 50 50"><rect x="6" y="44" width="20" height="4" rx="2" fill="currentColor"/><line x1="16" y1="44" x2="12" y2="24" stroke="currentColor" stroke-width="2"/><line x1="12" y1="24" x2="28" y2="12" stroke="currentColor" stroke-width="2"/><path d="M26 6 L42 14 L36 24 Z" fill="currentColor"/><circle class="bulb" cx="38" cy="22" r="3.5"/></svg>',
+  lantern: '<svg width="36" height="52" viewBox="0 0 36 52"><path d="M14 2 Q18 -2 22 2" stroke="currentColor" stroke-width="1.4" fill="none"/><rect x="10" y="6" width="16" height="4" rx="1" fill="currentColor"/><rect class="bulb" x="9" y="10" width="18" height="30" rx="4" stroke="currentColor" stroke-width="1.6"/><rect x="10" y="40" width="16" height="4" rx="1" fill="currentColor"/></svg>',
+  paper: '<svg width="40" height="54" viewBox="0 0 40 54"><line x1="20" y1="0" x2="20" y2="10" stroke="currentColor" stroke-width="1.4"/><ellipse class="bulb" cx="20" cy="30" rx="16" ry="18" stroke="currentColor" stroke-width="1.4"/><path d="M5 24 H35 M4 30 H36 M5 36 H35" stroke="currentColor" stroke-width=".8"/></svg>',
+  candle: '<svg width="30" height="54" viewBox="0 0 30 54"><path class="bulb" d="M15 4 C10 12 11 18 15 20 C19 18 20 12 15 4 Z"/><line x1="15" y1="20" x2="15" y2="24" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="24" width="12" height="24" rx="2" fill="currentColor"/><rect x="5" y="48" width="20" height="3" rx="1.5" fill="currentColor"/></svg>',
+  spot: '<svg width="44" height="44" viewBox="0 0 44 44"><rect x="4" y="4" width="36" height="4" rx="2" fill="currentColor"/><line x1="22" y1="8" x2="22" y2="16" stroke="currentColor" stroke-width="2"/><path d="M14 16 H30 L28 32 H16 Z" fill="currentColor"/><ellipse class="bulb" cx="22" cy="33" rx="6" ry="2.5"/></svg>',
+  cage: '<svg width="40" height="52" viewBox="0 0 40 52"><line x1="20" y1="0" x2="20" y2="12" stroke="currentColor" stroke-width="1.4"/><rect x="15" y="12" width="10" height="6" rx="1" fill="currentColor"/><circle class="bulb" cx="20" cy="33" r="8"/><path d="M8 33 Q8 18 20 18 Q32 18 32 33 Q32 48 20 48 Q8 48 8 33 Z M20 18 V48 M8 33 H32" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>',
+  flash: '<svg width="50" height="40" viewBox="0 0 50 40"><rect x="4" y="15" width="24" height="10" rx="3" fill="currentColor"/><path d="M28 12 L38 8 V32 L28 28 Z" fill="currentColor"/><ellipse class="bulb" cx="39" cy="20" rx="2.5" ry="11"/></svg>',
+  street: '<svg width="50" height="54" viewBox="0 0 50 54"><line x1="10" y1="54" x2="10" y2="8" stroke="currentColor" stroke-width="2.4"/><path d="M10 8 Q10 4 16 4 H30" stroke="currentColor" stroke-width="2.4" fill="none"/><path d="M24 4 H40 L36 12 H28 Z" fill="currentColor"/><ellipse class="bulb" cx="32" cy="13" rx="4" ry="1.8"/></svg>',
+  neon: '<svg width="56" height="30" viewBox="0 0 56 30"><line x1="12" y1="0" x2="12" y2="10" stroke="currentColor" stroke-width="1"/><line x1="44" y1="0" x2="44" y2="10" stroke="currentColor" stroke-width="1"/><rect x="4" y="10" width="48" height="6" rx="2" fill="currentColor"/><rect class="bulb" x="6" y="16" width="44" height="4" rx="2"/></svg>',
+  line: '<svg width="40" height="50" viewBox="0 0 40 50"><line x1="20" y1="0" x2="20" y2="28" stroke="currentColor" stroke-width="1"/><path d="M10 34 H30" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M14 28 H26 L30 34 H10 Z" fill="currentColor"/><circle class="bulb" cx="20" cy="37" r="2.5"/></svg>',
+  twin: '<svg width="56" height="50" viewBox="0 0 56 50"><line x1="18" y1="0" x2="18" y2="16" stroke="currentColor" stroke-width="1.2"/><line x1="38" y1="0" x2="38" y2="24" stroke="currentColor" stroke-width="1.2"/><path d="M8 30 Q8 16 18 16 Q28 16 28 30 Z" fill="currentColor"/><path d="M28 38 Q28 24 38 24 Q48 24 48 38 Z" fill="currentColor"/><circle class="bulb" cx="18" cy="33" r="3"/><circle class="bulb" cx="38" cy="41" r="3"/></svg>',
+  oil: '<svg width="50" height="44" viewBox="0 0 50 44"><path class="bulb" d="M38 6 C35 11 36 15 38 16 C40 15 41 11 38 6 Z"/><path d="M6 30 Q6 20 22 20 H36 L40 18 V22 L36 26 Q30 36 18 36 Q6 36 6 30 Z" fill="currentColor"/><path d="M4 26 Q-2 32 6 34" stroke="currentColor" stroke-width="2" fill="none"/></svg>',
+  floor: '<svg width="40" height="56" viewBox="0 0 40 56"><path d="M8 4 H32 L36 18 H4 Z" fill="currentColor"/><line x1="20" y1="18" x2="20" y2="50" stroke="currentColor" stroke-width="2"/><ellipse cx="20" cy="52" rx="10" ry="2.5" fill="currentColor"/><circle class="bulb" cx="20" cy="20" r="3"/></svg>',
+  globe: '<svg width="40" height="52" viewBox="0 0 40 52"><line x1="20" y1="0" x2="20" y2="12" stroke="currentColor" stroke-width="1.4"/><rect x="16" y="12" width="8" height="4" fill="currentColor"/><circle class="bulb" cx="20" cy="32" r="16" stroke="currentColor" stroke-width="1.4"/></svg>',
+  sconce: '<svg width="44" height="46" viewBox="0 0 44 46"><rect x="4" y="12" width="4" height="22" rx="1" fill="currentColor"/><line x1="8" y1="23" x2="20" y2="23" stroke="currentColor" stroke-width="2"/><path d="M16 10 H36 L32 24 H20 Z" fill="currentColor"/><ellipse class="bulb" cx="26" cy="25" rx="5" ry="2"/></svg>',
+};
+// 20 versions: [name, icon, beam shape, animation]
+const V = [
+  ["Dome pendant · soft fade", "dome", "cone", "a-fade"],
+  ["Bare bulb · flicker on", "bare", "halo", "a-flicker"],
+  ["Edison bulb · warm glow", "edison", "halo", "a-warm"],
+  ["Cone shade · beam grows down", "cone", "narrow", "a-grow"],
+  ["Drum lamp · pool of light", "drum", "pool", "a-slow"],
+  ["Desk lamp · angled beam", "desk", "side", "a-fade"],
+  ["Lantern · gentle breathing", "lantern", "halo", "a-pulse"],
+  ["Paper lantern · blur in", "paper", "pool", "a-blur"],
+  ["Candle · flame glow", "candle", "flame", "a-pulse"],
+  ["Ceiling spot · flash then settle", "spot", "narrow", "a-flash"],
+  ["Cage light · flicker on", "cage", "cone", "a-flicker"],
+  ["Flashlight · instant snap", "flash", "halo", "a-snap"],
+  ["Street lamp · wide beam", "street", "wide", "a-grow"],
+  ["Neon bar · cool white strip", "neon", "strip", "a-flicker"],
+  ["Thin pendant · slow fade", "line", "narrow", "a-slow"],
+  ["Twin pendants · soft fade", "twin", "wide", "a-fade"],
+  ["Oil lamp · flame warms up", "oil", "flame", "a-warm"],
+  ["Floor lamp · dip and settle", "floor", "pool", "a-dip"],
+  ["Glass globe · glow ring", "globe", "ring", "a-blur"],
+  ["Wall sconce · cool beam", "sconce", "cool", "a-grow"],
+];
+const g = document.getElementById("g");
+V.forEach(([name, ico, beam, anim], i) => {
+  const c = document.createElement("div");
+  c.className = "card on";
+  c.innerHTML = `<span class="num">${i + 1}</span><div class="beam ${beam} ${anim}"></div><div class="ico">${I[ico]}</div><span class="name">${name}</span>`;
+  c.onclick = () => {
+    const on = c.classList.contains("on");
+    c.classList.toggle("on", !on); c.classList.toggle("off", on);
+    document.body.classList.toggle("dark", !!document.querySelector(".card.off"));
+  };
+  g.append(c);
+});
+</script>
+</body></html>
