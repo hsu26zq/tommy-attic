@@ -11,13 +11,11 @@ import { BlockNoteView } from "@blocknote/mantine";
 import {
   FormattingToolbar,
   FormattingToolbarController,
-  BlockTypeSelect,
   BasicTextStyleButton,
   TableCellMergeButton,
   NestBlockButton,
   UnnestBlockButton,
   CreateLinkButton,
-  blockTypeSelectItems,
   SideMenu,
   SideMenuController,
   SuggestionMenuController,
@@ -472,12 +470,6 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
           <FormattingToolbarController
             formattingToolbar={() => (
               <FormattingToolbar>
-                <BlockTypeSelect
-                  key="type"
-                  items={blockTypeSelectItems(editor)
-                    .filter((i) => i.type !== "quote")
-                    .map((i) => (i.type === "paragraph" ? { ...i, name: "Text" } : i))}
-                />
                 <TableCellMergeButton key="merge" />
                 <BasicTextStyleButton key="bold" basicTextStyle="bold" />
                 <BasicTextStyleButton key="italic" basicTextStyle="italic" />

@@ -98,19 +98,6 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
   const box = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
-  const [full, setFull] = useState(false);
-  // full screen: the whole PDF box fills the screen; Esc goes back
-  const toggleFull = () => {
-    const el = holder.current;
-    if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else el.requestFullscreen?.().catch(() => {});
-  };
-  useEffect(() => {
-    const on = () => setFull(document.fullscreenElement === holder.current);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
   // the page counter follows scrolling: the page whose top is nearest the top of the box
   useEffect(() => {
     const el = box.current;
@@ -185,29 +172,20 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
             </>
           )}
         </span>
-        {/* right: minimise, full screen, open in the browser */}
+        {/* right: one minimise / expand button (flat line when open, square when minimised), then Open */}
         <span className="pdf-win">
           {onToggle && (
-            <button className="pdf-icon" onClick={onToggle} title={collapsed ? "Show" : "Minimise"}>
+            <button className="pdf-icon" onClick={onToggle} title={collapsed ? "Expand" : "Minimise"}>
               {collapsed ? (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 9l4-4 4 4" /></svg>
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="8" height="8" rx="0.5" /></svg>
               ) : (
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 7.5h8" /></svg>
               )}
             </button>
           )}
-          {(
-            <button className="pdf-icon" onClick={() => { if (collapsed) onToggle?.(); toggleFull(); }} title={full ? "Exit full screen (Esc)" : "Full screen"}>
-              {full ? (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="4.5" y="2.5" width="7" height="7" rx="0.5" /><path d="M2.5 4.5v7h7" /></svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="8" height="8" rx="0.5" /></svg>
-              )}
-            </button>
-          )}
           {src && (
-            <a className="pdf-icon" href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)} title="Open in the browser">
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M5.5 3H3v8h8V8.5" /><path d="M8 3h3v3" /><path d="M11 3L6.5 7.5" /></svg>
+            <a href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)} title="Open in the browser">
+              Open ↗
             </a>
           )}
         </span>

@@ -968,3 +968,9 @@ html[data-theme="dark"] .bn-block-content.ProseMirror-selectednode > :after, htm
 .pdf-viewer:fullscreen .pdf-pages { flex: 1; height: auto !important; }
 .pdf-viewer { position: relative; }
 .pdf-pageno { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-variant-numeric: tabular-nums; color: #fff; background: rgba(0, 0, 0, 0.6); pointer-events: none; backdrop-filter: blur(4px); }
+
+/* no red outline on buttons after clicking them */
+:focus-visible { outline: none !important; }
+button:focus, button:focus-visible, a:focus, a:focus-visible, [role="button"]:focus-visible { outline: none !important; box-shadow: none; }
+/* page counter sits higher */
+.pdf-pageno { bottom: 28px !important; }
