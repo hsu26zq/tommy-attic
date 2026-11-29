@@ -132,22 +132,6 @@ function Ico({ d }: { d: string }) {
     </svg>
   );
 }
-const ICON_COLORS: Record<string, string> = {
-  Emoji: "#f5c451",
-  Text: "#e8e4dc",
-  Heading: "#f08a5d",
-  "Code Block": "#7cc4ff",
-  Divider: "#a9a59d",
-  Columns: "#b892ff",
-  Page: "#8fd18b",
-  Contents: "#5fd3c6",
-  Table: "#ffb86b",
-  Database: "#ff7eb6",
-  Drawing: "#f05a5a",
-  Date: "#7aa2ff",
-  Today: "#7aa2ff",
-  Tomorrow: "#7aa2ff",
-};
 
 function DotPlusIcon() {
   const dots = [[12, 5], [5, 12], [12, 12], [19, 12], [12, 19]];
@@ -262,10 +246,10 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
     const rest = base.filter((i) => !["emoji", "paragraph", "heading"].includes(i.key));
     const [twoCols] = getMultiColumnSlashMenuItems(editor);
     const columns = twoCols ? [{ ...twoCols, title: "Columns", aliases: ["columns", "column", "side by side", "split"] }] : [];
-    // every icon gets its own colour
+    // plain white icons
     return combineByGroup([...lead, ...rest] as DefaultReactSuggestionItem[], columns as DefaultReactSuggestionItem[], extraSlashItems).map((i) => ({
       ...i,
-      icon: <span className="slash-ico" style={{ color: ICON_COLORS[i.title] ?? "#cfcac2" }}>{i.icon}</span>,
+      icon: <span className="slash-ico" style={{ color: "#fff" }}>{i.icon}</span>,
     }));
   }
 

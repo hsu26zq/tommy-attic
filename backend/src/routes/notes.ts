@@ -92,6 +92,7 @@ notes.post("/", async (c) => {
   if (body.properties && typeof body.properties === "object") insert.properties = body.properties;
   if (Array.isArray(body.content)) insert.content = body.content;
   if (typeof body.markdown === "string") insert.markdown = body.markdown;
+  insert.icon = autoIcon(insert.title as string, (insert.markdown as string) ?? "", insert.content ?? []);
 
   const { data, error } = await c.var.db.from("notes").insert(insert).select("*").single();
   fail(error);
