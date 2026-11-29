@@ -15,6 +15,7 @@ export function applySavedTheme() {
 export default function Lamp() {
   const [dark, setDark] = useState(false);
   const [swing, setSwing] = useState(0);
+  const [pulled, setPulled] = useState(false);
 
   useEffect(() => {
     applySavedTheme();
@@ -33,6 +34,12 @@ export default function Lamp() {
   }
 
   return (
+    <>
+    {/* phones: a small pull cord in the top right corner */}
+    <button className={`lamp-pull ${pulled ? "pulled" : ""}`} onClick={() => { toggle(); setPulled(true); setTimeout(() => setPulled(false), 450); }} aria-label={dark ? "Light mode" : "Dark mode"}>
+      <span className="lamp-pull-cord" />
+      <span className="lamp-pull-knob" />
+    </button>
     <div className="lamp-zone">
       <button
         className={`lamp ${dark ? "off" : "on"} ${swing ? "touched" : ""}`}
@@ -48,5 +55,6 @@ export default function Lamp() {
         <span className="lamp-beam" />
       </button>
     </div>
+    </>
   );
 }

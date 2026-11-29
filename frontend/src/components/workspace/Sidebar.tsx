@@ -267,7 +267,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
             }}
           />
         ) : (
-          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onClick={pageFlip} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
+          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onClick={() => { if (path !== `/edit/${n.id}`) pageFlip(); }} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
             <span className="tree-title">{n.title || "Untitled"}</span>
           </Link>
         )}
@@ -347,7 +347,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
         <div className="side-bottom">
           <Link
             href="/edit/trash"
-            onClick={trashOpen}
+            onClick={() => { if (path !== "/edit/trash") trashOpen(); }}
             className={`side-link ${path === "/edit/trash" ? "active" : ""} ${overTrash ? "trash-over" : ""}`}
             onDragOver={(e) => {
               if (!dragId) return;

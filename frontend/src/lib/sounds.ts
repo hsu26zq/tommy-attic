@@ -9,6 +9,8 @@ const SETS = {
   lamp: ["lamp-1"],
 } as const;
 const VOLUME = 0.5;
+// phones and tablets stay silent
+const isTouch = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
 let ctx: AudioContext | null = null;
 const buffers: Record<string, AudioBuffer> = {};
@@ -25,7 +27,7 @@ function getCtx() {
 }
 
 function preload() {
-  if (loading) return;
+  if (loading || isTouch()) return;
   const c = getCtx();
   if (!c) return;
   loading = true;
@@ -49,6 +51,7 @@ if (typeof window !== "undefined") {
 }
 
 function play(set: readonly string[]) {
+  if (isTouch()) return;
   const c = getCtx();
   if (!c) return;
   if (c.state === "suspended") c.resume();
