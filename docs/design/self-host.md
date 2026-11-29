@@ -228,7 +228,7 @@ can get it.
 - **Data keys:** one for the database, one per workspace for blobs (encryption + chunk IDs). Stored in the
   database header area, **wrapped** (encrypted) by the master key. Swapping the master key only re-wraps
   these small keys; no data is re-encrypted.
-- **Recovery key:** made at first setup, shown once as 24 words. It also wraps the data keys, so a new
+- **Recovery key:** made at first setup, shown once as a 53-character code in 4-character groups (Crockford base32 with a check character). It also wraps the data keys, so a new
   machine can unlock everything with it. The setup screen makes the user save it (download, print or
   password manager) and type back part of it before continuing. It can be shown again from a trusted
   device after Face ID, and replaced.
@@ -329,3 +329,26 @@ The Vercel site stays up until Tommy has used the self-host version and is happy
    recovery key shown once at setup with a save-and-confirm step.
 4. Files and notes are managed only in the app. Getting data out: download, export, or the recovery tool.
 5. Readable copy: off by default, with an unencrypted-copy warning when turned on.
+
+## 18. Build status (2026-11-29)
+
+| Step | State |
+|---|---|
+| 1. Tests + CI | done: 20 backend tests, browser tests at computer / phone / iPhone-WebKit, CI on every push |
+| 2. Data layer | done: items model behind a `notes` view, workspaces / users / members, numbered upgrades, FTS5 search |
+| 3. Blob store | done: 4 MiB HMAC-addressed AES-256-GCM chunks, ref counts, garbage collector, scrubber, OS key store, recovery key |
+| 4. Login and devices | done: passkeys, sessions, setup link, QR approve, Devices in Settings |
+| 5. App on the local server | done: `NEXT_PUBLIC_MODE=local` build, local auth + files client, signed file links with ranges |
+| 6. Live sync / device copy | live sync done (`/sync`); trusted devices still keep only pages they opened (all-pages copy: next) |
+| 7. Search, PDF, thumbnails | search index done; PDF draws every page at once still (page-by-page: next); thumbnails: next |
+| 8. Backups / restore / tools | done: nightly incremental encrypted backups, Export, `--recover`, `--import-supabase` |
+| 9. Packaging | done: Windows / macOS / Linux single executable + portable folder, Docker image, release workflow |
+| 10. MCP | next |
+| 11. Load test at 100k items | next |
+
+Differences from the text above, on purpose:
+- Page content is stored as the merged live-sync state (Hocuspocus saves the whole document); a separate
+  edit log (`page_updates`) is not used yet. History comes from `note_versions` as before.
+- Phone access is documented with Tailscale Serve (free HTTPS, no domain needed); Cloudflare Tunnel remains an
+  option for people with their own domain.
+- The website runs as a second process behind the app's port (Next.js standalone), invisible to the user.
