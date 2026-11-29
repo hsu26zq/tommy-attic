@@ -98,6 +98,10 @@ export default function TableExtend(props: ExtendButtonProps) {
       onMouseDown={(e) => start(e, [rows ? "rows" : "columns"])}
     >
       {rows && <span className="tbl-corner" title="Drag to add rows and columns" onMouseDown={(e) => start(e, ["rows", "columns"])} />}
+      {/* corner drag: the editor hides the right bar while one bar is dragged, so draw it here too */}
+      {rows && drag && drag.axes.length === 2 && table && (
+        <span className="tbl-edge tbl-edge-cols dragging tbl-ghost-cols" style={{ height: table.getBoundingClientRect().height }} />
+      )}
     </div>
   );
 }
