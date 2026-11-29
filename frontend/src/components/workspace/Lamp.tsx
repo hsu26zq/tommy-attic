@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { lampClick } from "@/lib/sounds";
 
 // A small hanging lamp at the top of the page. It shows when the pointer is near it;
 // a click switches dark mode on or off (lamp on = light, lamp off = dark), and its beam fades on or off.
@@ -22,6 +23,7 @@ export default function Lamp() {
 
   function toggle() {
     const next = !dark;
+    lampClick();
     setDark(next);
     setSwing((s) => s + 1);
     document.documentElement.dataset.theme = next ? "dark" : "light";

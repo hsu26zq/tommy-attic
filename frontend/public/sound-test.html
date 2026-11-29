@@ -1,7 +1,0 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pick sounds</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;background:#fff;color:#1d1d1f;max-width:640px;margin:40px auto;padding:0 20px}h2{margin:28px 0 10px;font-size:18px}.row{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;padding:10px 16px;border:1px solid #ddd;border-radius:10px;background:#fafafa;cursor:pointer;min-width:52px}button:active{background:#eee}</style></head><body>
-<h1 style="font-size:22px">Click to hear. Pick numbers.</h1>
-<script>
-const groups=[["Lamp on / off (light switch)","lamp"],["Poker card shuffle","card"]];
-for(const [t,k] of groups){const h=document.createElement("h2");h.textContent=t;document.body.append(h);const r=document.createElement("div");r.className="row";for(let i=1;i<=10;i++){const b=document.createElement("button");b.textContent=i;b.onclick=()=>{const a=new Audio(`/sounds/try/${k}${i}.mp3`);a.volume=.5;a.play()};r.append(b)}document.body.append(r)}
-</script></body></html>
