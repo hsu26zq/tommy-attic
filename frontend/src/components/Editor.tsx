@@ -11,6 +11,12 @@ import { BlockNoteView } from "@blocknote/mantine";
 import {
   FormattingToolbar,
   FormattingToolbarController,
+  BlockTypeSelect,
+  BasicTextStyleButton,
+  TableCellMergeButton,
+  NestBlockButton,
+  UnnestBlockButton,
+  CreateLinkButton,
   blockTypeSelectItems,
   SideMenu,
   SideMenuController,
@@ -31,6 +37,7 @@ import { isTrustedHere, supabase } from "@/lib/supabase";
 import { api, type Database, type NoteSummary } from "@/lib/api";
 import { notesChanged } from "@/lib/notesEvents";
 import BlockSelect from "./BlockSelect";
+import RedTextButton from "./RedTextButton";
 import ColumnAdder from "./ColumnAdder";
 import ColumnMover from "./ColumnMover";
 import TableExtend, { TableDragPreview, TableOverflowEdge, VisibleCellButton, VisibleTableHandle } from "./TableExtend";
@@ -373,11 +380,21 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
           <SuggestionMenuController triggerCharacter="@" getItems={noteLinkItems} />
           <FormattingToolbarController
             formattingToolbar={() => (
-              <FormattingToolbar
-                blockTypeSelectItems={blockTypeSelectItems(editor)
-                  .filter((i) => i.type !== "quote")
-                  .map((i) => (i.type === "paragraph" ? { ...i, name: "Text" } : i))}
-              />
+              <FormattingToolbar>
+                <BlockTypeSelect
+                  key="type"
+                  items={blockTypeSelectItems(editor)
+                    .filter((i) => i.type !== "quote")
+                    .map((i) => (i.type === "paragraph" ? { ...i, name: "Text" } : i))}
+                />
+                <TableCellMergeButton key="merge" />
+                <BasicTextStyleButton key="bold" basicTextStyle="bold" />
+                <BasicTextStyleButton key="italic" basicTextStyle="italic" />
+                <RedTextButton key="red" />
+                <NestBlockButton key="nest" />
+                <UnnestBlockButton key="unnest" />
+                <CreateLinkButton key="link" />
+              </FormattingToolbar>
             )}
           />
           <BlockSelect editor={editor} />
