@@ -77,11 +77,15 @@ export function useSetupCode(code: string): "ok" | "invalid" | "expired" {
 export const hasPasskey = () => !!sqlite.prepare("SELECT 1 FROM passkeys LIMIT 1").get();
 
 // First start: nobody can log in yet, so print a setup link (also saved to DATA_DIR/setup-link.txt)
+let lastSetupLink: string | null = null;
+export const setupLinkIfNeeded = () => (hasPasskey() ? null : lastSetupLink);
+
 export function announceSetupIfNeeded(localUrl = "http://localhost:8787") {
   if (hasPasskey()) return;
   const code = makeSetupCode(24 * 60);
   const base = (process.env.PUBLIC_URL ?? localUrl).replace(/\/$/, "");
   const link = `${base}/setup?code=${code}`;
+  lastSetupLink = link;
   writeFileSync(join(DATA_DIR, "setup-link.txt"), link + "\n");
   console.log("\n  First start: open this link on your phone to set up Face ID (works once, for 24 hours):\n  " + link + "\n");
 }

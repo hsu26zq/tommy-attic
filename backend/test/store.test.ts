@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, beforeAll } from "vitest";
@@ -128,6 +128,46 @@ describe("encrypted chunk store", () => {
     expect(files.collectGarbage().deleted).toBe(3);
     expect(sqlite.prepare("SELECT count(*) AS n FROM blobs").get()).toEqual({ n: 0 });
   });
+});
+
+describe("backup, export and recovery", () => {
+  it("backs up an encrypted copy, exports readable files, and the recovery tool rebuilds everything from the backup", async () => {
+    const files = await import("../src/store/files.js");
+    const { db } = await import("../src/local/db.js");
+    const { runBackup } = await import("../src/store/backup.js");
+    const { exportAll, folderSink } = await import("../src/store/export.js");
+    await db.from("notes").insert({ title: "Trip plan", markdown: "Kyoto in spring" });
+    const pdf = randomBytes(5 * 1024 * 1024);
+    await files.createFile({ name: "tickets.pdf", mime: "application/pdf", body: bytes(pdf) });
+
+    const dest = join(root, "drive-folder");
+    const b = runBackup(dest);
+    expect(b.chunksCopied).toBe(2);
+    expect(runBackup(dest).chunksCopied).toBe(0); // second run copies nothing new
+    const all = readdirSync(dest, { recursive: true }).map(String);
+    for (const f of all) {
+      const p = join(dest, f);
+      if (!statSync(p).isFile()) continue;
+      const d = readFileSync(p);
+      expect(d.includes("Kyoto in spring")).toBe(false);
+      expect(d.includes(pdf.subarray(0, 64))).toBe(false);
+    }
+
+    const out = join(root, "export");
+    const r = await exportAll(folderSink(out));
+    expect(r.files).toBeGreaterThanOrEqual(1);
+    expect(readFileSync(join(out, "Trip plan.md"), "utf8")).toContain("Kyoto in spring");
+    expect(readFileSync(join(out, "Files", "tickets.pdf")).equals(pdf)).toBe(true);
+
+    // the recovery tool, run as its own program on the backup folder with only the recovery key
+    const { execFileSync } = await import("node:child_process");
+    const rec = join(root, "recovered");
+    const day = readdirSync(dest).find((d) => /^\d{4}-/.test(d))!;
+    const msg = execFileSync(process.execPath, ["--import", "tsx", "src/index.ts", "--recover", "--key", recovery, "--data", join(dest, day), "--blobs", join(dest, "blobs"), "--out", rec], { cwd: join(__dirname, ".."), encoding: "utf8", env: { ...process.env, DATA_DIR: "", TA_KEYSTORE: "file" } });
+    expect(msg).toMatch(/Recovered \d+ pages and \d+ files/);
+    expect(readFileSync(join(rec, "Trip plan.md"), "utf8")).toContain("Kyoto in spring");
+    expect(readFileSync(join(rec, "Files", "tickets.pdf")).equals(pdf)).toBe(true);
+  }, 60_000);
 });
 
 describe("a new machine", () => {

@@ -1,4 +1,5 @@
 "use client";
+import { LOCAL } from "@/lib/supabase";
 import { pageFlip, trashToss, trashOpen } from "@/lib/sounds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -367,6 +368,11 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
           >
             Trash
           </Link>
+          {LOCAL && (
+            <Link href="/edit/settings" className={`side-link ${path === "/edit/settings" ? "active" : ""}`}>
+              Settings
+            </Link>
+          )}
         </div>
       </aside>
       {menu && target && (

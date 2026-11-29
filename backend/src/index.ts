@@ -1,6 +1,8 @@
-import { main } from "./server.js";
-
-main().catch((e) => {
-  console.error(e);
+// Entry: either the app, or the recovery tool (which must set its folders before any storage code loads)
+const run = process.argv.includes("--recover")
+  ? import("./recover.js").then((m) => m.recover(process.argv))
+  : import("./server.js").then((m) => m.main());
+run.catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });

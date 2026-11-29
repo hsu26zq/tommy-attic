@@ -1,0 +1,16 @@
+# Self-hosted Tommy Attic on a server or NAS:
+#   docker compose up -d
+#   then open http://<server>:8787 — the first start prints a setup link in: docker compose logs
+services:
+  tommy-attic:
+    image: ghcr.io/hsu26zq/tommy-attic:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:-}   # e.g. https://notes.example.com when behind HTTPS (needed for Face ID from phones)
+    volumes:
+      - ./data:/data
+      - ./backups:/backups
+      - ./keys:/keys

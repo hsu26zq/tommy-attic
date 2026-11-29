@@ -13,8 +13,10 @@ import { lockedPage } from "./lockedPage.js";
 
 // One program: the website, the API (/api/*) and live sync (WebSocket) on one port (design §4).
 // On a new machine the storage starts locked until the recovery key is entered.
-const PORT = Number(process.env.PORT ?? 8787);
+import { readSettings } from "./store/settings.js";
+const PORT = Number(process.env.PORT ?? readSettings().port ?? 8787);
 const HOST = process.env.HOST ?? "0.0.0.0";
+export const APP_PORT = PORT;
 const FRONTEND = resolve(process.env.TA_FRONTEND ?? join(process.cwd(), "..", "frontend"));
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
@@ -36,6 +38,8 @@ async function bootApp() {
     login: (await import("./routes/login.js")).default,
     files: (await import("./routes/files.js")).default,
     keys: (await import("./routes/keys.js")).default,
+    exportAll: (await import("./routes/export.js")).default,
+    system: (await import("./routes/system.js")).default,
   };
   const { announceSetupIfNeeded } = await import("./local/session.js");
   const { startJobs } = await import("./jobs.js");
@@ -51,6 +55,8 @@ async function bootApp() {
   app.route("/login", routes.login);
   app.route("/files", routes.files);
   app.route("/keys", routes.keys);
+  app.route("/export", routes.exportAll);
+  app.route("/system", routes.system);
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
     console.error(err);
@@ -63,6 +69,13 @@ async function bootApp() {
 }
 
 async function bootWeb() {
+  // Packaged app / Docker: the standalone website runs as a child process
+  if (process.env.TA_WEB_SERVER) {
+    const { startWebChild } = await import("./web.js");
+    web = await startWebChild(process.env.TA_WEB_SERVER, PORT + 1);
+    return;
+  }
+  // Development: load the built website into this process
   if (!existsSync(join(FRONTEND, ".next"))) {
     console.warn(`[web] no built website at ${FRONTEND}; only the API is served`);
     return;
@@ -73,6 +86,14 @@ async function bootWeb() {
   const nextApp = createNext({ dev: false, dir: FRONTEND, quiet: true });
   await nextApp.prepare();
   web = nextApp.getRequestHandler();
+}
+
+// Open the app in the browser on start (packaged builds); the very first start goes to the setup page
+function openBrowser(url: string) {
+  if (!process.env.TA_OPEN_BROWSER) return;
+  const cmd = process.platform === "win32" ? "cmd" : process.platform === "darwin" ? "open" : "xdg-open";
+  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  import("node:child_process").then(({ spawn }) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: true }).unref()).catch(() => {});
 }
 
 const lockedApi = new Hono().basePath("/api");
@@ -114,7 +135,15 @@ export async function main() {
       sync!.handleConnection(ws, r);
     });
   });
-  server.listen(PORT, HOST, () => console.log(`\n  Tommy Attic is running: http://localhost:${PORT}\n`));
+  server.listen(PORT, HOST, async () => {
+    console.log(`\n  Tommy Attic is running: http://localhost:${PORT}\n  Keep this window open while you use it.\n`);
+    let target = `http://localhost:${PORT}/edit`;
+    if (api) {
+      const { setupLinkIfNeeded } = await import("./local/session.js");
+      target = setupLinkIfNeeded() ?? target;
+    }
+    openBrowser(target);
+  });
   const stop = () => server.close(() => process.exit(0));
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
