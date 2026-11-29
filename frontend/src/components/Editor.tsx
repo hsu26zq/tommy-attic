@@ -254,6 +254,11 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
         v.setAttribute("playsinline", "");
         v.setAttribute("webkit-playsinline", "");
         v.playsInline = true;
+        // taps on the video (play, pause, seek) belong to the video only: the editor must not select the block,
+        // move the cursor (which jumped the page to the top) or show the text toolbar
+        const keep = (e: Event) => e.stopPropagation();
+        ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick"].forEach((t) => v.addEventListener(t, keep));
+        v.setAttribute("contenteditable", "false");
       });
     mark();
     const mo = new MutationObserver(mark);

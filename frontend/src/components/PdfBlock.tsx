@@ -190,7 +190,19 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
         {/* right: open in the browser */}
         <span className="pdf-win">
           {src && (
-            <a href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)} title="Open in the browser">
+            <a
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+              onClick={openPdf(src)}
+              // touch: open on the first tap (the first tap was being used up by the editor)
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.open(src, "_blank");
+              }}
+              title="Open in the browser"
+            >
               Open ↗
             </a>
           )}
