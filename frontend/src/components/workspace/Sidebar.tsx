@@ -304,7 +304,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
               <span style={{ flex: 1 }}>Search</span>
             </button>
             <button className="icon-btn hide-side" onClick={onHide} title={"Hide sidebar (Ctrl+\\)"}>
-              <PanelIcon />
+              <PanelIcon open />
             </button>
           </div>
           <button className="side-btn" onClick={() => create(null)}>

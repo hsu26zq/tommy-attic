@@ -845,9 +845,9 @@ textarea.page-title { resize: none; overflow: hidden; white-space: pre-wrap; wor
 .page-icon-empty svg { stroke-width: 0.7; }
 
 /* soft shadows on the edges of the writing area: by the sidebar and by the scrollbar */
-.main::before, .main::after { content: ""; position: fixed; top: 0; bottom: 0; width: 18px; pointer-events: none; z-index: 35; }
-.main::before { left: var(--side-w); background: linear-gradient(to right, rgba(0, 0, 0, 0.07), transparent); transition: left 0.22s ease; }
-.main::after { right: 0; background: linear-gradient(to left, rgba(0, 0, 0, 0.07), transparent); }
+.main::before, .main::after { content: ""; position: fixed; top: 0; bottom: 0; width: 40px; pointer-events: none; z-index: 35; }
+.main::before { left: var(--side-w); background: linear-gradient(to right, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.025) 40%, transparent); transition: left 0.22s ease; }
+.main::after { right: 0; background: linear-gradient(to left, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.025) 40%, transparent); }
 .app.side-hidden .main::before { left: 0; }
 @media (max-width: 760px) { .main::before, .main::after { display: none; } }
 @media print { .main::before, .main::after { display: none; } }
@@ -871,8 +871,8 @@ html[data-theme="dark"] .lamp { color: #d1d1d6; }
 html[data-theme="dark"] { color-scheme: dark; --sel: rgba(255, 255, 255, 0.1); --bg: #000000; --side: #0a0a0a; --surface: #111112; --sunken: #161617; --text: #e8e6e3; --muted: #a1a1a6; --faint: #6e6e73; --line: #262628; --hover: rgba(255, 255, 255, 0.07); --active: rgba(255, 255, 255, 0.1); --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(0, 0, 0, 0.5); }
 html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
 html[data-theme="dark"] .lamp { color: #d1d1d6; }
-html[data-theme="dark"] .main::before { background: linear-gradient(to right, rgba(255, 255, 255, 0.06), transparent); }
-html[data-theme="dark"] .main::after { background: linear-gradient(to left, rgba(255, 255, 255, 0.06), transparent); }
+html[data-theme="dark"] .main::before { display: none; }
+html[data-theme="dark"] .main::after { display: none; }
 html[data-theme="dark"] ::selection, html[data-theme="dark"] .bn-editor ::selection { background: rgba(255, 255, 255, 0.18); }
 html[data-theme="dark"] .bn-editor .selectedCell:after { background: rgba(255, 255, 255, 0.08) !important; }
 html[data-theme="dark"] .select-box { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.25); }
