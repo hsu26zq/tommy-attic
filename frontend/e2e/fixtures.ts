@@ -27,6 +27,7 @@ export async function mockWorkspace(page: Page, notes: Note[] = defaultNotes()) 
   }, SUPABASE_REF);
   // nothing leaves the test: Supabase, the live-sync server and any other outside call are cut off
   await page.route(/supabase\.co|onrender\.com/, (r) => r.abort());
+  await page.routeWebSocket(/.*/, () => {}); // live sync is not part of these tests: accept and stay silent
   await page.route("**/sample.pdf", (r) => r.fulfill({ path: PDF, contentType: "application/pdf" }));
   await page.route("**/clip.mp4", (r) => r.fulfill({ status: 200, contentType: "video/mp4", body: "" }));
   await page.route("**/api/**", async (route) => {

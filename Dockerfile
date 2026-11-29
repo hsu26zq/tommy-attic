@@ -3,7 +3,7 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /src
 COPY backend/package.json backend/package-lock.json backend/
-RUN cd backend && npm ci
+RUN cd backend && npm ci --ignore-scripts
 COPY frontend/package.json frontend/package-lock.json frontend/
 RUN cd frontend && npm ci
 COPY backend backend
