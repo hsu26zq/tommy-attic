@@ -154,6 +154,17 @@ function DrawingCanvas({
   const display = current ? [...strokes, current] : strokes;
 
   // Drag the right edge to make the drawing narrower or wider (the drawing scales with it)
+  // full screen: the drawing fills the screen; Esc or the button goes back
+  const [full, setFull] = useState(false);
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else box.current?.requestFullscreen?.().catch(() => {});
+  };
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === box.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
   const [w, setW] = useState(width);
   useEffect(() => setW(width), [width]);
   const box = useRef<HTMLDivElement>(null);
@@ -224,6 +235,13 @@ function DrawingCanvas({
           <button className="tool" onClick={() => strokes.length && commit([])} title="Clear (Undo brings it back)">Clear</button>
           <button className={`tool ${penOnly ? "on" : ""}`} onClick={() => setPenOnly(!penOnly)} title="Ignore fingers and palm, draw only with Apple Pencil">
             Pencil only
+          </button>
+          <button className="tool draw-full" onClick={toggleFull} title={full ? "Exit full screen (Esc)" : "Full screen"} aria-label="Full screen">
+            {full ? (
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M5 1.5V5H1.5M9 1.5V5h3.5M5 12.5V9H1.5M9 12.5V9h3.5" /></svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M1.5 9v3.5H5M12.5 9v3.5H9" /></svg>
+            )}
           </button>
         </div>
       )}

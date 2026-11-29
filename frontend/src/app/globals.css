@@ -979,3 +979,10 @@ button:focus, button:focus-visible, a:focus, a:focus-visible, [role="button"]:fo
 /* columns: only the "+" (add a column) next to the row; width uses the shared side handles */
 .col-edge { background: none !important; cursor: default !important; width: 22px !important; }
 .col-edge::before, .col-edge::after { display: none !important; }
+
+/* drawings: width uses the shared side handles; full screen fills the screen */
+.drawing-resize-x { display: none !important; }
+.drawing-tools .draw-full { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
+.drawing:fullscreen { width: 100vw !important; height: 100vh; overflow: auto; background: #faf9f6; display: flex; flex-direction: column; }
+.drawing:fullscreen .drawing-tools { position: sticky; top: 0; z-index: 2; }
+.drawing:fullscreen > svg { width: 100%; height: auto; flex: none; }

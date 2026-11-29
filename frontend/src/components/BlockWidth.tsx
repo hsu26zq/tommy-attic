@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // Drag either handle: the block grows or shrinks evenly on both sides and stays centred.
 // Widths snap in quarter-page steps (½, ¾, full, 1¼ …) and can go wider than the page, up to the window.
 // Saved per block in the page's properties (__widths: { blockId: factor }), so every device shows the same.
-const TYPES = ["image", "video", "codeBlock", "pdf", "embed", "table", "database"];
+const TYPES = ["image", "video", "codeBlock", "pdf", "embed", "table", "database", "drawing"];
 // column rows sit straight in the page (no block wrapper), so they are found and sized separately
 const ROW = (id: string) => `.bn-block-column-list[data-id="${id}"]`;
 const STEP = 0.25;
@@ -23,7 +23,7 @@ function rule(id: string, f: number) {
   const both = [...sel(id).split(", "), ROW(id)];
   const inner = (x: string) => both.map((b) => `${b} ${x}`).join(", ");
   return `${both.join(", ")} { width: ${w} !important; max-width: none !important; margin-left: calc((100% - ${w}) / 2) !important; margin-right: 0 !important; }
-${[".bn-visual-media-wrapper", ".bn-file-block-content-wrapper", ".pdf-viewer", ".embed", ".db-scroll", ".tableWrapper"].map(inner).join(", ")} { width: 100% !important; max-width: 100% !important; }
+${[".bn-visual-media-wrapper", ".bn-file-block-content-wrapper", ".pdf-viewer", ".embed", ".db-scroll", ".tableWrapper", ".drawing"].map(inner).join(", ")} { width: 100% !important; max-width: 100% !important; }
 ${[".db-scroll", ".tableWrapper"].map(inner).join(", ")} { overflow-x: auto !important; margin-left: 0 !important; }`;
 }
 
