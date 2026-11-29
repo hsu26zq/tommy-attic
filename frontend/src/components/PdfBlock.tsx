@@ -83,22 +83,29 @@ const down = (e: React.MouseEvent) => {
 };
 const KEEP = { onMouseDown: down, onMouseUp: stop, onClick: stop, onDoubleClick: stop, onPointerUp: stop } as const;
 const isIOS = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-const openPdf = (src: string) => (e: React.MouseEvent) => {
-  // iPhone / iPad Safari shows a blank tab for the download-then-open way: let the link open the file itself
-  if (isIOS()) return;
-  e.preventDefault();
-  const win = window.open("", "_blank");
-  fetch(src)
-    .then((r) => r.blob())
-    .then((b) => {
-      const u = URL.createObjectURL(new Blob([b], { type: "application/pdf" }));
-      if (win) win.location.href = u;
-      else window.open(u, "_blank");
-    })
-    .catch(() => {
-      if (win) win.location.href = src;
-    });
-};
+// "Open": a plain link to a copy of the PDF kept in this tab, labelled as a PDF so the browser's own reader shows it
+// (a mislabelled file would download instead). No pop-up tricks, so nothing can block it.
+function useOpenUrl(src: string | null, wanted: boolean) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!src || !wanted || isIOS()) return;
+    let made: string | null = null;
+    let alive = true;
+    fetch(src)
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then((b) => {
+        if (!alive) return;
+        made = URL.createObjectURL(new Blob([b], { type: "application/pdf" }));
+        setUrl(made);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [src, wanted]);
+  return url;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { url: string; name?: string; height: number; collapsed: boolean; onToggle?: () => void; editor?: any; block?: any }) {
@@ -137,6 +144,7 @@ function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { 
   }, [url]);
 
   const wanted = !!src && !collapsed;
+  const openUrl = useOpenUrl(src, !!src);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     if (wanted) setShown(true); // load the first time it's shown, then keep it loaded
@@ -229,15 +237,15 @@ function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { 
         <span className="pdf-win">
           {src && (
             <a
-              href={src}
+              href={openUrl ?? src}
               target="_blank"
               rel="noreferrer"
-              onClick={openPdf(src)}
+              onClick={(e) => e.stopPropagation()}
               // touch: open on the first tap (the first tap was being used up by the editor)
               onTouchEnd={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                window.open(src, "_blank");
+                window.open(openUrl ?? src, "_blank");
               }}
               title="Open in the browser"
             >

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lampClick } from "@/lib/sounds";
 
 // A small hanging lamp at the top of the page. It shows when the pointer is near it;
@@ -56,10 +56,27 @@ export default function Lamp() {
     } catch {}
   }
 
+  const lastPull = useRef(0);
+  function pull() {
+    if (Date.now() - lastPull.current < 600) return; // one pull, however many events the phone sends
+    lastPull.current = Date.now();
+    toggle();
+    setPulled(true);
+    setTimeout(() => setPulled(false), 450);
+  }
+
   return (
     <>
     {/* phones: a small pull cord in the top right corner */}
-    <button className={`lamp-pull ${pulled ? "pulled" : ""}`} onClick={() => { toggle(); setPulled(true); setTimeout(() => setPulled(false), 450); }} aria-label={dark ? "Light mode" : "Dark mode"}>
+    <button
+      className={`lamp-pull ${pulled ? "pulled" : ""}`}
+      // react to the finger itself (touchend / pointerup), not only to the later click, which phones can drop;
+      // whichever comes first wins, the others are ignored
+      onTouchEnd={(e) => { e.preventDefault(); pull(); }}
+      onPointerUp={(e) => { if (e.pointerType !== "mouse") pull(); }}
+      onClick={pull}
+      aria-label={dark ? "Light mode" : "Dark mode"}
+    >
       <span className="lamp-pull-cord" />
       <span className="lamp-pull-knob" />
     </button>
