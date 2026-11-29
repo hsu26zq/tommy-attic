@@ -18,7 +18,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* pick light or dark before the page draws, so it never flashes */}
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("ta_theme")==="dark"?"dark":"light"}catch(e){}` }} />
+      </head>
       <body>
         <main>{children}</main>
       </body>

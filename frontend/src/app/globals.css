@@ -820,7 +820,7 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .side-link.trash-over { background: rgba(240, 90, 90, 0.12); color: rgb(240, 90, 90); box-shadow: inset 0 0 0 1px rgba(240, 90, 90, 0.4); }
 
 /* selection = light grey, indicators = green */
-:root { --ind: rgb(52, 199, 89); }
+:root { --ind: rgb(52, 199, 89); --sel: rgba(0, 0, 0, 0.06); }
 ::selection, .bn-editor ::selection { background: rgba(0, 0, 0, 0.1); }
 .bn-block-content[data-content-type="codeBlock"] ::selection, .bn-block-content[data-content-type="codeBlock"] *::selection { background: rgba(255, 255, 255, 0.28) !important; color: inherit; }
 .bn-editor .selectedCell:after { background: rgba(0, 0, 0, 0.06) !important; }
@@ -844,7 +844,38 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 textarea.page-title { resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
 .page-icon-empty svg { stroke-width: 0.7; }
 
-/* soft shadow on the page's left and right edges */
-.page { min-height: 100vh; box-shadow: -14px 0 24px -18px rgba(0, 0, 0, 0.22), 14px 0 24px -18px rgba(0, 0, 0, 0.22); }
-@media (max-width: 760px) { .page { box-shadow: none; } }
-@media print { .page { box-shadow: none; } }
+/* soft shadows on the edges of the writing area: by the sidebar and by the scrollbar */
+.main::before, .main::after { content: ""; position: fixed; top: 0; bottom: 0; width: 18px; pointer-events: none; z-index: 5; }
+.main::before { left: var(--side-w); background: linear-gradient(to right, rgba(0, 0, 0, 0.07), transparent); transition: left 0.22s ease; }
+.main::after { right: 0; background: linear-gradient(to left, rgba(0, 0, 0, 0.07), transparent); }
+.app.side-hidden .main::before { left: 0; }
+@media (max-width: 760px) { .main::before, .main::after { display: none; } }
+@media print { .main::before, .main::after { display: none; } }
+
+/* ---------- lamp: shows near the top, click for dark mode ---------- */
+.lamp-zone { position: fixed; top: 0; left: var(--side-w); right: 0; height: 70px; z-index: 60; display: flex; justify-content: center; pointer-events: none; transition: left 0.22s ease; }
+.app.side-hidden .lamp-zone { left: 0; }
+.lamp { pointer-events: auto; border: 0; background: none; padding: 0 8px; cursor: pointer; color: #3a3a3c; opacity: 0; transform-origin: 50% 0; transition: opacity 0.2s ease; }
+.lamp-zone:hover .lamp, .lamp:focus-visible { opacity: 1; }
+.lamp-zone { pointer-events: auto; }
+.lamp-bulb { fill: #fff3c4; transition: fill 0.25s ease; }
+.lamp-glow { fill: #ffd86b; opacity: 0.35; transition: opacity 0.3s ease; filter: blur(4px); }
+.lamp.off .lamp-bulb { fill: #6e6e73; }
+.lamp.off .lamp-glow { opacity: 0; }
+.lamp.swing { animation: lamp-swing 0.9s ease-out; }
+@keyframes lamp-swing { 0% { transform: rotate(0); } 20% { transform: rotate(11deg); } 45% { transform: rotate(-7deg); } 70% { transform: rotate(3deg); } 100% { transform: rotate(0); } }
+.lamp-zone:has(.lamp.swing) .lamp { opacity: 1; }
+@media print { .lamp-zone { display: none; } }
+
+/* ---------- dark mode (menus stay black in both) ---------- */
+html[data-theme="dark"] { color-scheme: dark; --sel: rgba(255, 255, 255, 0.08); --bg: #1a1a1b; --side: #202021; --surface: #232324; --sunken: #2a2a2c; --text: #e8e6e3; --muted: #a1a1a6; --faint: #6e6e73; --line: #333335; --hover: rgba(255, 255, 255, 0.06); --active: rgba(255, 255, 255, 0.1); --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+html[data-theme="dark"] .lamp { color: #d1d1d6; }
+html[data-theme="dark"] .main::before { background: linear-gradient(to right, rgba(0, 0, 0, 0.35), transparent); }
+html[data-theme="dark"] .main::after { background: linear-gradient(to left, rgba(0, 0, 0, 0.35), transparent); }
+html[data-theme="dark"] ::selection, html[data-theme="dark"] .bn-editor ::selection { background: rgba(255, 255, 255, 0.18); }
+html[data-theme="dark"] .bn-editor .selectedCell:after { background: rgba(255, 255, 255, 0.08) !important; }
+html[data-theme="dark"] .select-box { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.25); }
+html[data-theme="dark"] .bn-block-content[data-content-type="codeBlock"] { background: #0e0e0f !important; }
+html[data-theme="dark"] .page-title, html[data-theme="dark"] .bn-editor { color: var(--text); }
+html[data-theme="dark"] input, html[data-theme="dark"] textarea, html[data-theme="dark"] select { background-color: transparent; color: var(--text); }

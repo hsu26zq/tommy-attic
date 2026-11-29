@@ -7,6 +7,7 @@ import { useSession } from "@/lib/useSession";
 import { onNotesChanged } from "@/lib/notesEvents";
 import { checkDevice } from "@/lib/devices";
 import Sidebar from "./Sidebar";
+import Lamp from "./Lamp";
 import SearchDialog from "./SearchDialog";
 import Shortcuts from "./Shortcuts";
 import { PanelIcon } from "./icons";
@@ -92,6 +93,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
       <div className={`app ${hidden ? "side-hidden" : ""}`}>
         <div className="side-peek" aria-hidden />
         <Sidebar notes={notes} open={sideOpen} onClose={(silent) => { if (!silent && sideOpen) drawerClose(); setSideOpen(false); }} onHide={() => setHidden(true)} />
+        <Lamp />
         <main className="main">
           {error && <div className="banner">{error}</div>}
           {children}
