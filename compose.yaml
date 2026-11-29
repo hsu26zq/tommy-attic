@@ -3,7 +3,8 @@
 #   then open http://<server>:8787 — the first start prints a setup link in: docker compose logs
 services:
   tommy-attic:
-    image: ghcr.io/hsu26zq/tommy-attic:latest
+    # GitHub registry; or the private Docker Hub copy toy26zq/tommy-attic:edge (run "docker login" first)
+    image: ghcr.io/hsu26zq/tommy-attic:edge
     build: .
     restart: unless-stopped
     ports:
