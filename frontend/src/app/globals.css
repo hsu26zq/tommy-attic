@@ -907,3 +907,12 @@ html[data-theme="dark"] .bn-container .bn-formatting-toolbar .bn-button:hover, h
 /* no alignment option anymore: every line is left-aligned */
 .bn-editor [data-text-alignment], .bn-block-content { text-align: left !important; justify-content: flex-start !important; }
 .bn-block-content[data-text-alignment] .bn-inline-content { text-align: left !important; }
+
+/* right after hiding the sidebar, don't let it float back while the mouse is still on it */
+.app.side-hidden.no-peek .sidebar, .app.side-hidden.no-peek .sidebar:hover, .app.side-hidden.no-peek .side-peek:hover ~ .sidebar { transform: translateX(-100%) !important; box-shadow: none !important; }
+/* block handle sits beside the first line of text, not the middle of a wrapped block */
+.bn-side-menu { align-items: flex-start !important; }
+/* no outline box around the block handle after clicking it */
+.bn-side-menu button:focus, .bn-side-menu button:focus-visible, .bn-side-menu [draggable]:focus-visible, .bn-side-menu *:focus-visible { outline: none !important; box-shadow: none !important; }
+/* phone: columns stack instead of squeezing */
+@media (max-width: 760px) { .bn-block-column-list { flex-direction: column !important; } .bn-block-column { width: 100% !important; flex: none !important; padding: 0 !important; } }

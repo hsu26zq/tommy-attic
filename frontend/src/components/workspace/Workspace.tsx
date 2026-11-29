@@ -26,7 +26,19 @@ export default function Workspace({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [sideOpen, setSideOpen] = useState(false);
   const [hidden, setHiddenState] = useState(false);
+  // right after hiding, the sidebar must not pop back as a floating panel just because the mouse is still on it
+  const [noPeek, setNoPeek] = useState(false);
+  useEffect(() => {
+    if (!noPeek) return;
+    // the floating peek is allowed again once the mouse has moved clearly away from where the sidebar was
+    const off = (e: PointerEvent) => {
+      if (e.clientX > 280) setNoPeek(false);
+    };
+    window.addEventListener("pointermove", off);
+    return () => window.removeEventListener("pointermove", off);
+  }, [noPeek]);
   const setHidden = useCallback((h: boolean) => {
+    if (h) setNoPeek(true);
     (h ? drawerClose : drawerOpen)();
     setHiddenState(h);
     try {
@@ -90,7 +102,7 @@ export default function Workspace({ children }: { children: ReactNode }) {
 
   return (
     <WorkspaceCtx.Provider value={ctxValue}>
-      <div className={`app ${hidden ? "side-hidden" : ""}`}>
+      <div className={`app ${hidden ? "side-hidden" : ""} ${noPeek ? "no-peek" : ""}`}>
         <div className="side-peek" aria-hidden />
         <Sidebar notes={notes} open={sideOpen} onClose={(silent) => { if (!silent && sideOpen) drawerClose(); setSideOpen(false); }} onHide={() => setHidden(true)} />
         <Lamp />

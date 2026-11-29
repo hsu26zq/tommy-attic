@@ -212,6 +212,18 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
     });
   }, [editor, onReady]);
 
+  // Tab always stays in the text: if a line can't indent (or outdent) any further, nothing happens,
+  // instead of the browser moving focus to the block handle
+  useEffect(() => {
+    const keep = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || e.defaultPrevented) return;
+      const t = e.target as Element | null;
+      if (t?.closest?.(".bn-editor")) e.preventDefault();
+    };
+    window.addEventListener("keydown", keep);
+    return () => window.removeEventListener("keydown", keep);
+  }, []);
+
   // Opened from a block link (#block-id): scroll to that block and mark it briefly
   useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
