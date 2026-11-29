@@ -1,17 +1,35 @@
-# Self-hosted Tommy Attic on a server or NAS:
-#   docker compose up -d
-#   then open http://<server>:8787 — the first start prints a setup link in: docker compose logs
+# Tommy Attic, self-hosted: one command.
+#   1. (phone access) put a Tailscale auth key in .env:  TS_AUTHKEY=tskey-auth-…
+#      (tailscale.com → Settings → Keys → Generate auth key)
+#   2. docker compose up -d
+#   3. open https://tommy-attic.<your-tailnet>.ts.net  (or http://localhost:8787 on this machine)
+#      the first start prints a setup link:  docker compose logs tommy-attic
 services:
+  # Gives the app a private https address on your own Tailscale network, so Face ID works on your phone.
+  # Only your devices (signed in to your Tailscale) can reach it. Nothing is opened on your router.
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: tommy-attic
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - ./tailscale:/var/lib/tailscale
+      - ./tailscale-serve.json:/config/serve.json:ro
+    ports:
+      - "8787:8787" # this machine can also use http://localhost:8787
+
   tommy-attic:
-    # GitHub registry; or the private Docker Hub copy toy26zq/tommy-attic:edge (run "docker login" first)
+    # the private Docker Hub copy works too: toy26zq/tommy-attic:edge (run "docker login" first)
     image: ghcr.io/hsu26zq/tommy-attic:edge
     build: .
     restart: unless-stopped
-    ports:
-      - "8787:8787"
-    environment:
-      PUBLIC_URL: ${PUBLIC_URL:-}   # e.g. https://notes.example.com when behind HTTPS (needed for Face ID from phones)
+    network_mode: service:tailscale # shares the Tailscale address
+    depends_on: [tailscale]
     volumes:
-      - ./data:/data
-      - ./backups:/backups
-      - ./keys:/keys
+      - ./data:/data          # notes and files, encrypted
+      - ./backups:/backups    # nightly encrypted backups (point this at a synced folder if you like)
+      - ./keys:/keys          # the master key: keep it out of your backups

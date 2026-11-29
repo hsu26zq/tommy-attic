@@ -1,6 +1,5 @@
-# Builds the self-hosted app for Windows, macOS and Linux plus the Docker image.
-# Runs on a version tag (v1.2.3), on every push to the self-host branch, or by hand.
-# Downloads appear on the run page (Artifacts) and, for tags, on the release.
+# Builds the self-hosted app as one Docker image and publishes it to GitHub's registry and to the
+# private Docker Hub repository. Runs on a version tag (v1.2.3), every push to the self-host branch, or by hand.
 name: Release
 on:
   push:
@@ -8,47 +7,9 @@ on:
     branches: [app/self-host]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   packages: write
 jobs:
-  apps:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      # the database module ships ready-made for every platform; skip compiling it from source
-      - run: npm ci --ignore-scripts
-        working-directory: backend
-      - run: npm ci
-        working-directory: frontend
-      - run: npm test
-        working-directory: backend
-      - run: node packaging/build.mjs
-      - name: Smoke test (starts, answers, stops)
-        shell: bash
-        run: |
-          cd dist/TommyAttic-*/ && ls
-          TA_NO_BROWSER=1 TA_KEYSTORE=file PORT=8799 ./TommyAttic* &
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8799/api/health && break; sleep 2; done
-          curl -fsS -o /dev/null http://127.0.0.1:8799/login
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TommyAttic-${{ runner.os }}
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
-      - if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/*.zip
-            dist/*.tar.gz
-
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -80,3 +41,10 @@ jobs:
             ghcr.io/${{ github.repository }}:${{ github.sha }}
             ${{ secrets.DOCKERHUB_USERNAME }}/tommy-attic:${{ startsWith(github.ref, 'refs/tags/') && 'latest' || 'edge' }}
             ${{ secrets.DOCKERHUB_USERNAME }}/tommy-attic:${{ github.sha }}
+      # the published image starts, opens its encrypted storage and serves the site
+      - name: Smoke test the image
+        run: |
+          docker run -d --name ta -p 8799:8787 -e TA_MASTER_KEY=$(openssl rand -hex 32) ghcr.io/${{ github.repository }}:${{ github.sha }}
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8799/api/health && break; sleep 2; done
+          curl -fsS -o /dev/null http://127.0.0.1:8799/login
+          docker logs ta | tail -20
