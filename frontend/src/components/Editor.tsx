@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
+import { attachCodeAssist } from "./codeAssist";
 import { BlockNoteEditor, combineByGroup, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
 import { CollaborationExtension, blocksToYXmlFragment } from "@blocknote/core/yjs";
 import { BlockNoteView } from "@blocknote/mantine";
@@ -174,9 +175,13 @@ function DotPlusHandle() {
       const me = el.getBoundingClientRect();
       // the left edge of the text: the page, or the column the block is in
       const col = outer.closest(".bn-block-column") as HTMLElement | null;
-      const edgeX = col ? col.getBoundingClientRect().left + (parseFloat(getComputedStyle(col).paddingLeft) || 0) : root.getBoundingClientRect().left;
-      const left = edgeX - 6 - me.width;
+      const pageX = col ? col.getBoundingClientRect().left + (parseFloat(getComputedStyle(col).paddingLeft) || 0) : root.getBoundingClientRect().left;
       const content = outer.querySelector(":scope > .bn-block > .bn-block-content, :scope > .bn-block > .react-renderer > .bn-block-content") as HTMLElement | null;
+      // a block widened past the page's left edge takes its handle along; a normal or narrower block keeps it at the page edge
+      const row = outer.parentElement?.closest(".bn-block-column-list") as HTMLElement | null;
+      const blockX = Math.min((content ?? outer).getBoundingClientRect().left, row && !col ? row.getBoundingClientRect().left : Infinity);
+      const edgeX = Math.min(pageX, blockX);
+      const left = edgeX - 6 - me.width;
       let mid: number;
       const text = content?.querySelector(".bn-inline-content") as HTMLElement | null;
       if (text) {
@@ -250,6 +255,12 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
       editor,
     });
   }, [editor, onReady]);
+
+  // code blocks: auto-closing brackets / quotes and auto-indent
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return attachCodeAssist(() => { try { return (editor as any).prosemirrorView; } catch { return undefined; } });
+  }, [editor]);
 
   // iPhone Safari plays a video fullscreen unless it is marked to play inside the page
   useEffect(() => {

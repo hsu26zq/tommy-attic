@@ -55,6 +55,12 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   const [drop, setDrop] = useState<{ id: string; zone: Zone } | null>(null);
   const [overTrash, setOverTrash] = useState(false);
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // several pages picked at once: Ctrl/⌘-click, Shift-click, or a box dragged from a blank spot
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const anchor = useRef<string | null>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+  const skipClick = useRef(false);
 
   useEffect(() => {
     if (!menu) return;
@@ -163,6 +169,137 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
     router.push(`/edit/${copy.id}`);
   }
 
+  // ---------- several pages at once ----------
+  // pages in the order they appear in the tree (only the ones you can see)
+  function visibleOrder(): string[] {
+    const out: string[] = [];
+    const walk = (parent: string | null) => {
+      for (const n of children.get(parent) ?? []) {
+        out.push(n.id);
+        if (expanded.has(n.id)) walk(n.id);
+      }
+    };
+    walk(null);
+    return out;
+  }
+
+  // Ctrl/⌘-click adds or removes a page; Shift-click takes every page between the last pick and this one
+  function pick(e: React.MouseEvent, id: string): boolean {
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      setSelected((s) => {
+        const next = new Set(s);
+        // the open page counts as picked when you start a selection from it
+        if (!next.size && path === `/edit/${id}`) return next.add(id), next;
+        if (!next.size) {
+          const open = path.startsWith("/edit/") ? path.split("/")[2] : null;
+          if (open && byId.has(open)) next.add(open);
+        }
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      anchor.current = id;
+      return true;
+    }
+    if (e.shiftKey) {
+      e.preventDefault();
+      const order = visibleOrder();
+      const from = anchor.current ?? (path.startsWith("/edit/") ? path.split("/")[2] : id);
+      const a = order.indexOf(from);
+      const b = order.indexOf(id);
+      if (a >= 0 && b >= 0) setSelected(new Set(order.slice(Math.min(a, b), Math.max(a, b) + 1)));
+      else setSelected(new Set([id]));
+      return true;
+    }
+    if (selected.size) setSelected(new Set());
+    anchor.current = id;
+    return false;
+  }
+
+  // Box select: press on a blank spot (beside a page's name, or below the list) and drag
+  function boxStart(e: React.PointerEvent) {
+    if (e.button !== 0 || e.pointerType !== "mouse") return;
+    const t = e.target as HTMLElement;
+    if (t.closest("button, input, .tree-title, .tree-slot")) return; // names, icons and buttons keep their own jobs
+    const tree = treeRef.current;
+    if (!tree) return;
+    e.preventDefault(); // no page drag, no text selection
+    const origin = tree.getBoundingClientRect();
+    const sx = e.clientX - origin.left + tree.scrollLeft;
+    const sy = e.clientY - origin.top + tree.scrollTop;
+    const keep = e.ctrlKey || e.metaKey ? new Set(selected) : new Set<string>();
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      const x = ev.clientX - origin.left + tree.scrollLeft;
+      const y = ev.clientY - origin.top + tree.scrollTop;
+      if (!moved && Math.hypot(x - sx, y - sy) < 4) return;
+      moved = true;
+      const b = { x: Math.min(sx, x), y: Math.min(sy, y), w: Math.abs(x - sx), h: Math.abs(y - sy) };
+      setBox(b);
+      const next = new Set(keep);
+      tree.querySelectorAll<HTMLElement>(".tree-item[data-id][data-tree]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        const top = r.top - origin.top + tree.scrollTop;
+        const left = r.left - origin.left + tree.scrollLeft;
+        if (top < b.y + b.h && top + r.height > b.y && left < b.x + b.w && left + r.width > b.x) next.add(el.dataset.id!);
+      });
+      setSelected(next);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setBox(null);
+      if (moved) skipClick.current = true; // the click that ends a box doesn't open a page
+      else if (!t.closest(".tree-item")) setSelected(new Set()); // a plain click on empty space clears
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  // Esc clears; Delete / Backspace sends the picked pages to Trash
+  useEffect(() => {
+    if (!selected.size) return;
+    const key = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest?.("input, textarea, [contenteditable=true]");
+      if (e.key === "Escape") setSelected(new Set());
+      else if ((e.key === "Delete" || e.key === "Backspace") && !typing) {
+        e.preventDefault();
+        trashMany([...selected]);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the pages a gesture acts on: all picked pages if this one is picked, else just this one;
+  // a page whose parent is also picked moves along with its parent
+  function group(id: string): string[] {
+    if (!selected.has(id)) return [id];
+    const ids = [...selected].filter((x) => byId.has(x));
+    return ids.filter((x) => !ids.some((p) => p !== x && isInside(x, p)));
+  }
+
+  async function trashMany(ids: string[]) {
+    if (ids.length === 1) return trash(ids[0]);
+    const top = ids.filter((x) => !ids.some((p) => p !== x && isInside(x, p)));
+    trashToss();
+    await Promise.all(top.map((id) => api(`/notes/${id}`, { method: "DELETE" })));
+    top.forEach(forgetNote);
+    setSelected(new Set());
+    notesChanged();
+    const open = path.startsWith("/edit/") ? path.split("/")[2] : null;
+    const wasOpen = open && ids.some((id) => isInside(open, id));
+    if (wasOpen) router.replace("/edit");
+    toast(`Moved ${top.length} pages to trash`, {
+      label: "Undo",
+      run: async () => {
+        await Promise.all(top.map((id) => api(`/notes/${id}/restore`, { method: "POST" })));
+        notesChanged();
+      },
+    });
+  }
+
   // ---------- drag pages to reorder, or drop onto a page to put it inside ----------
   function isInside(id: string, ancestor: string) {
     let cur: string | null | undefined = id;
@@ -173,8 +310,9 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
     return false;
   }
 
+  const dragging = dragId ? group(dragId) : [];
   function onDragOver(e: React.DragEvent, target: NoteSummary) {
-    if (!dragId || dragId === target.id || isInside(target.id, dragId)) return;
+    if (!dragId || dragging.some((d) => d === target.id || isInside(target.id, d))) return;
     e.preventDefault();
     e.stopPropagation();
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -187,22 +325,33 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
     e.preventDefault();
     e.stopPropagation();
     const d = drop;
-    const id = dragId;
+    const ids = dragging;
     setDrop(null);
     setDragId(null);
-    if (!d || !id) return;
+    if (!d || !ids.length) return;
     const target = byId.get(d.id);
     if (!target) return;
+    // keep the moved pages in the order they had in the tree
+    const order = visibleOrder();
+    const moving = [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const place = async (parent: string | null, from: number, to: number | null) => {
+      const step = to === null ? 1 : (to - from) / (moving.length + 1);
+      for (let i = 0; i < moving.length; i++) await patch(moving[i], { parent_id: parent, position: from + step * (i + 1) });
+    };
+    if (moving.length > 1) setSelected(new Set());
     if (d.zone === "inside") {
-      const kids = (children.get(target.id) ?? []).filter((n) => n.id !== id);
+      const kids = (children.get(target.id) ?? []).filter((n) => !moving.includes(n.id));
       expand(target.id);
-      return patch(id, { parent_id: target.id, position: (kids.at(-1)?.position ?? 0) + 1 });
+      return place(target.id, kids.at(-1)?.position ?? 0, null);
     }
-    const siblings = (children.get(target.parent_id ?? null) ?? []).filter((n) => n.id !== id);
+    const siblings = (children.get(target.parent_id ?? null) ?? []).filter((n) => !moving.includes(n.id));
     const i = siblings.findIndex((n) => n.id === target.id);
-    const neighbor = d.zone === "before" ? siblings[i - 1] : siblings[i + 1];
-    const position = neighbor ? (target.position + neighbor.position) / 2 : target.position + (d.zone === "before" ? -1 : 1);
-    return patch(id, { parent_id: target.parent_id ?? null, position });
+    if (d.zone === "before") {
+      const prev = siblings[i - 1];
+      return place(target.parent_id ?? null, prev ? prev.position : target.position - 1, target.position);
+    }
+    const next = siblings[i + 1];
+    return place(target.parent_id ?? null, target.position, next ? next.position : null);
   }
 
   // Right-click (or long-press on a phone) a page for its actions
@@ -225,7 +374,10 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
     const zone = inTree && drop?.id === n.id ? drop.zone : null;
     return (
       <div
-        className={`tree-item ${path === `/edit/${n.id}` ? "active" : ""} ${zone ? `drop-${zone}` : ""} ${dragId === n.id ? "dragging" : ""}`}
+        className={`tree-item ${path === `/edit/${n.id}` ? "active" : ""} ${zone ? `drop-${zone}` : ""} ${dragId && dragging.includes(n.id) ? "dragging" : ""} ${selected.has(n.id) ? "selected" : ""}`}
+        data-id={n.id}
+        data-tree={inTree ? "1" : undefined}
+        onPointerDown={inTree ? boxStart : undefined}
         style={{ paddingLeft: 6 + depth * 14 }}
         draggable={inTree && renaming !== n.id}
         onDragStart={(e) => {
@@ -268,7 +420,11 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
             }}
           />
         ) : (
-          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onClick={() => { if (path !== `/edit/${n.id}`) pageFlip(); }} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
+          <Link href={`/edit/${n.id}`} className="tree-link" draggable={false} onClick={(e) => {
+            if (skipClick.current) { skipClick.current = false; e.preventDefault(); return; }
+            if (inTree && pick(e, n.id)) return;
+            if (path !== `/edit/${n.id}`) pageFlip();
+          }} onMouseEnter={() => prefetchNote(n.id)} onMouseLeave={cancelPrefetch}>
             <span className="tree-title">{n.title || "Untitled"}</span>
           </Link>
         )}
@@ -287,6 +443,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
   }
 
   const target = menu ? byId.get(menu.id) : null;
+  const many = menu && selected.has(menu.id) && selected.size > 1 ? group(menu.id) : null;
   const act = (fn: () => void) => () => {
     setMenu(null);
     fn();
@@ -317,13 +474,18 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
         </div>
         <div
           className="tree"
+          ref={treeRef}
+          onPointerDown={(e) => { if (e.target === e.currentTarget) boxStart(e); }}
           onDragOver={(e) => dragId && e.preventDefault()}
           onDrop={(e) => {
             // Dropped on the empty space below the list: move to the end, top level
             if (!dragId) return;
             e.preventDefault();
-            const top = (children.get(null) ?? []).filter((n) => n.id !== dragId);
-            patch(dragId, { parent_id: null, position: (top.at(-1)?.position ?? 0) + 1 });
+            const ids = dragging;
+            const top = (children.get(null) ?? []).filter((n) => !ids.includes(n.id));
+            const last = top.at(-1)?.position ?? 0;
+            ids.forEach((id, i) => patch(id, { parent_id: null, position: last + i + 1 }));
+            if (ids.length > 1) setSelected(new Set());
             setDragId(null);
             setDrop(null);
           }}
@@ -344,6 +506,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
               {tree(null, 0)}
             </>
           )}
+          {box && <div className="tree-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
         </div>
         <div className="side-bottom">
           <Link
@@ -360,10 +523,10 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
             onDrop={(e) => {
               e.preventDefault();
               setOverTrash(false);
-              const id = dragId;
+              const ids = dragging;
               setDragId(null);
               setDrop(null);
-              if (id) trash(id);
+              if (ids.length) trashMany(ids);
             }}
           >
             Trash
@@ -375,7 +538,17 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
           )}
         </div>
       </aside>
-      {menu && target && (
+      {menu && many && (
+        <div className="context-menu" style={{ left: Math.min(menu.x, window.innerWidth - 220), top: Math.max(8, Math.min(menu.y, window.innerHeight - 200)) }} onClick={(e) => e.stopPropagation()}>
+          <div className="menu-head">{selected.size} pages</div>
+          <button onClick={act(() => Promise.all(many.map((id) => patch(id, { pinned: !many.every((x) => byId.get(x)?.pinned) }))))}>{many.every((x) => byId.get(x)?.pinned) ? "Unpin" : "Pin"}</button>
+          <button onClick={act(() => setMoving(many.join(",")))}>Move to</button>
+          <button onClick={act(() => setSelected(new Set()))}>Clear selection</button>
+          <div className="menu-sep" />
+          <button className="danger" onClick={act(() => trashMany(many))}>Delete {many.length} pages</button>
+        </div>
+      )}
+      {menu && target && !many && (
         <div className="context-menu" style={{ left: Math.min(menu.x, window.innerWidth - 220), top: Math.max(8, Math.min(menu.y, window.innerHeight - 400)) }} onClick={(e) => e.stopPropagation()}>
           <button onClick={act(() => patch(target.id, { pinned: !target.pinned }))}>{target.pinned ? "Unpin" : "Pin"}</button>
           <button onClick={act(() => setRenaming(target.id))}>Rename</button>
@@ -390,7 +563,7 @@ export default function Sidebar({ notes, open, onClose, onHide }: { notes: NoteS
           <button className="danger" onClick={act(() => trash(target.id))}>Delete</button>
         </div>
       )}
-      {moving && <MoveDialog noteId={moving} onClose={() => setMoving(null)} />}
+      {moving && <MoveDialog noteIds={moving.split(",")} onClose={() => { setMoving(null); setSelected(new Set()); }} />}
     </>
   );
 }

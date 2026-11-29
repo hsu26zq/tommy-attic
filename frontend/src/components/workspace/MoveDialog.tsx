@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { api, type NoteSummary } from "@/lib/api";
 import { notesChanged } from "@/lib/notesEvents";
 
-// Move a page under another page (or to the top level).
-export default function MoveDialog({ noteId, onClose }: { noteId: string; onClose: () => void }) {
+// Move one or several pages under another page (or to the top level).
+export default function MoveDialog({ noteIds, onClose }: { noteIds: string[]; onClose: () => void }) {
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [error, setError] = useState("");
 
@@ -13,7 +13,7 @@ export default function MoveDialog({ noteId, onClose }: { noteId: string; onClos
   }, []);
 
   // Can't move a page inside itself or its own sub-pages
-  const blocked = new Set<string>([noteId]);
+  const blocked = new Set<string>(noteIds);
   let grew = true;
   while (grew) {
     grew = false;
@@ -32,7 +32,7 @@ export default function MoveDialog({ noteId, onClose }: { noteId: string; onClos
 
   async function move(parent_id: string | null) {
     try {
-      await api(`/notes/${noteId}`, { method: "PATCH", body: JSON.stringify({ parent_id }) });
+      for (const id of noteIds) await api(`/notes/${id}`, { method: "PATCH", body: JSON.stringify({ parent_id }) });
       notesChanged();
       onClose();
     } catch (e) {
@@ -43,7 +43,7 @@ export default function MoveDialog({ noteId, onClose }: { noteId: string; onClos
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog">
-        <div className="dialog-title">Move to</div>
+        <div className="dialog-title">{noteIds.length > 1 ? `Move ${noteIds.length} pages to` : "Move to"}</div>
         {error && <p className="error small">{error}</p>}
         <ul className="pick-list">
           <li onClick={() => move(null)}>Top level</li>

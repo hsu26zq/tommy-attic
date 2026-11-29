@@ -67,3 +67,31 @@ test.describe("pdf", () => {
     await expect(page.locator(".pdf-zoom-pct")).toHaveText("100%");
   });
 });
+
+test("letting go of a width handle over the PDF stops the resize", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "mouse");
+  await mockWorkspace(page);
+  await openNote(page, "a");
+  const v = page.locator(".pdf-viewer").first();
+  await expect(page.locator(".pdf-page").first()).toBeVisible({ timeout: 20_000 });
+  const b = (await v.boundingBox())!;
+  await page.mouse.move(b.x + 40, b.y + 100); await page.waitForTimeout(200);
+  const h = (await page.locator(".bw-handle").nth(1).boundingBox())!;
+  await page.mouse.move(h.x + 3, h.y + 10); await page.mouse.down();
+  await page.mouse.move(b.x + b.width - 60, h.y + 10, { steps: 6 }); // drag back over the PDF itself
+  await page.mouse.up();
+  const w1 = (await v.boundingBox())!.width;
+  await page.mouse.move(b.x + 80, h.y + 40, { steps: 6 }); // moving afterwards must not resize any more
+  await page.waitForTimeout(300);
+  expect(Math.abs((await v.boundingBox())!.width - w1)).toBeLessThan(2);
+  expect(await page.evaluate(() => document.body.classList.contains("resizing-block"))).toBe(false);
+});
+
+test("Open is a real link to the PDF, ready before you click", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "computer browsers");
+  await mockWorkspace(page);
+  await openNote(page, "a");
+  const a = page.locator(".pdf-win a");
+  await expect(a).toHaveAttribute("href", /^blob:/, { timeout: 15_000 });
+  await expect(a).toHaveAttribute("target", "_blank");
+});
