@@ -808,8 +808,8 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .search-label { text-transform: none !important; letter-spacing: 0.01em !important; }
 
 /* thinner drag indicators */
-.prosemirror-dropcursor-block { height: 2px !important; border-radius: 1px; }
-.prosemirror-dropcursor-vertical { width: 2px !important; border-radius: 1px; }
+.prosemirror-dropcursor-block { height: 3px !important; border-radius: 1px; }
+.prosemirror-dropcursor-vertical { width: 3px !important; border-radius: 1px; }
 .bn-table-drop-cursor { min-height: 0; }
 .tree-item.drop-before { box-shadow: inset 0 1px 0 var(--red); }
 .tree-item.drop-after { box-shadow: inset 0 -1px 0 var(--red); }
@@ -832,3 +832,5 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .db-table tr.drop-before td { box-shadow: inset 0 1px 0 var(--ind); }
 .db-table tr.drop-after td { box-shadow: inset 0 -1px 0 var(--ind); }
 .lane.over, .cal-day.over { background: rgba(52, 199, 89, 0.08); }
+/* no resize line while cells are selected */
+.ProseMirror:has(.selectedCell) .column-resize-handle { display: none !important; }
