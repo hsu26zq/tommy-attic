@@ -879,3 +879,12 @@ html[data-theme="dark"] .select-box { background: rgba(255, 255, 255, 0.05); bor
 html[data-theme="dark"] .bn-block-content[data-content-type="codeBlock"] { background: #111112 !important; }
 html[data-theme="dark"] .page-title, html[data-theme="dark"] .bn-editor { color: var(--text); }
 html[data-theme="dark"] input, html[data-theme="dark"] textarea, html[data-theme="dark"] select { background-color: transparent; color: var(--text); }
+
+/* sidebar drop line: straight and neutral (not green), between pages */
+.tree-item { position: relative; }
+.tree-item.drop-before, .tree-item.drop-after { box-shadow: none !important; }
+.tree-item.drop-before::after, .tree-item.drop-after::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: rgba(0, 0, 0, 0.35); pointer-events: none; border-radius: 0; }
+.tree-item.drop-before::after { top: -1px; }
+.tree-item.drop-after::after { bottom: -1px; }
+.tree-item.drop-inside { background: var(--active) !important; }
+html[data-theme="dark"] .tree-item.drop-before::after, html[data-theme="dark"] .tree-item.drop-after::after { background: rgba(255, 255, 255, 0.6); }
