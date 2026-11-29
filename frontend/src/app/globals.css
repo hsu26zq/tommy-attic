@@ -24,6 +24,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; overflow-x: clip; }
+html { background: var(--bg); }
 body { background: var(--bg); color: var(--text); font: 15px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
@@ -510,7 +511,7 @@ tr:hover .row-handle { opacity: 1; }
   .sidebar, .topbar, .side-peek, .bn-side-menu, .backlinks, .drawing-tools, .drawing-resize, .drawing-resize-x, .pdf-tools, .db-bar, .db-new, .lane-new, .toast { display: none !important; }
   .main { margin-left: 0 !important; }
   .page { max-width: none; padding: 0 !important; }
-  body { background: #fff; color: #000; }
+  html, body { background: #fff; color: #000; }
 }
 
 .page-title { background: transparent !important; }

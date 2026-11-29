@@ -18,6 +18,16 @@ function setTheme(dark: boolean) {
   m.setAttribute("content", dark ? "#000000" : "#fdfcfa");
 }
 
+// Safari 26 takes its bar colour from the page background but only looks again after a scroll,
+// so nudge the page by one pixel and back (too small to see) right after switching
+function nudgeSafariBars() {
+  const y = window.scrollY;
+  requestAnimationFrame(() => {
+    window.scrollTo(0, y > 0 ? y - 1 : y + 1);
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  });
+}
+
 export function applySavedTheme() {
   try {
     setTheme(localStorage.getItem(KEY) === "dark");
@@ -40,6 +50,7 @@ export default function Lamp() {
     setDark(next);
     setSwing((s) => s + 1);
     setTheme(next);
+    nudgeSafariBars();
     try {
       localStorage.setItem(KEY, next ? "dark" : "light");
     } catch {}
