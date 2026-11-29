@@ -2,7 +2,8 @@ import { Hono, type Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { createHash, randomBytes } from "node:crypto";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LocalDb } from "../local/db.js";
+import { endAllSessions } from "../local/session.js";
 import { requireOwner, type AuthVars } from "../auth.js";
 import { env } from "../env.js";
 import { sendLoginAlert } from "../alerts.js";
@@ -18,7 +19,7 @@ const FIELDS = "id,name,approved,user_agent,created_at,last_seen_at";
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 
-async function currentDevice(c: Context, db: SupabaseClient) {
+async function currentDevice(c: Context, db: LocalDb) {
   const token = getCookie(c, COOKIE);
   if (!token) return null;
   const { data } = await db.from("devices").select(FIELDS).eq("token_hash", hash(token)).maybeSingle();
@@ -35,20 +36,23 @@ devices.get("/me", async (c) => {
 });
 
 // Registers this browser as a pending device (done automatically after login).
-// Approval happens only by hand in Supabase (devices table → approved = true).
+// You trust it from the Devices page on a device that is already trusted.
 devices.post("/register", async (c) => {
   const existing = await currentDevice(c, c.var.db);
   if (existing) return c.json({ device: existing });
 
   const body = await c.req.json().catch(() => ({}));
   const token = randomBytes(32).toString("base64url");
+  // The very first device (the one you set up with) is trusted straight away
+  const { data: any } = await c.var.db.from("devices").select("id").eq("approved", true).limit(1);
+  const first = !any?.length;
 
   const { data, error } = await c.var.db
     .from("devices")
     .insert({
       name: String(body.name ?? "Unnamed device").slice(0, 80),
       token_hash: hash(token),
-      approved: false,
+      approved: first,
       user_agent: (c.req.header("User-Agent") ?? "").slice(0, 300),
     })
     .select(FIELDS)
@@ -68,6 +72,35 @@ devices.post("/register", async (c) => {
 
 
 
+
+// Your devices, for the Devices page (trusted devices only)
+async function requireTrusted(c: Context) {
+  const me = await currentDevice(c, c.var.db as LocalDb);
+  if (!me?.approved) throw new HTTPException(403, { message: "Only a trusted device can do this" });
+  return me;
+}
+devices.get("/", async (c) => {
+  await requireTrusted(c);
+  const { data } = await c.var.db.from("devices").select(FIELDS).order("last_seen_at", { ascending: false });
+  return c.json(data ?? []);
+});
+devices.post("/:id/trust", async (c) => {
+  await requireTrusted(c);
+  const { approved } = await c.req.json().catch(() => ({ approved: true }));
+  await c.var.db.from("devices").update({ approved: !!approved }).eq("id", c.req.param("id"));
+  return c.json({ ok: true });
+});
+devices.delete("/:id", async (c) => {
+  await requireTrusted(c);
+  await c.var.db.from("devices").delete().eq("id", c.req.param("id"));
+  return c.body(null, 204);
+});
+// Ends every login on every device (you'll log in again)
+devices.post("/logout-everywhere", async (c) => {
+  await requireTrusted(c);
+  endAllSessions();
+  return c.json({ ok: true });
+});
 
 // Called right after every login. Every login sends an alert email.
 devices.post("/login-event", async (c) => {
