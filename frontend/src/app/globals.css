@@ -843,3 +843,8 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .bn-block-content[data-content-type="codeBlock"], .bn-block-content[data-content-type="codeBlock"] * { font-family: var(--mono) !important; }
 textarea.page-title { resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
 .page-icon-empty svg { stroke-width: 0.7; }
+
+/* soft shadow on the page's left and right edges */
+.page { min-height: 100vh; box-shadow: -14px 0 24px -18px rgba(0, 0, 0, 0.22), 14px 0 24px -18px rgba(0, 0, 0, 0.22); }
+@media (max-width: 760px) { .page { box-shadow: none; } }
+@media print { .page { box-shadow: none; } }
