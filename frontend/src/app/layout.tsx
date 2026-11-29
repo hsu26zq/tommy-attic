@@ -9,6 +9,10 @@ import "@fontsource/noto-serif-tc/400.css";
 import "@fontsource/noto-serif-jp/400.css";
 import "@fontsource/noto-serif-tc/600.css";
 import "@fontsource/noto-serif-jp/600.css";
+// real bold weights, so bold Chinese / Japanese / English text clearly stands out
+import "@fontsource/noto-serif/700.css";
+import "@fontsource/noto-serif-tc/700.css";
+import "@fontsource/noto-serif-jp/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
