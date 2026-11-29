@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createReactBlockSpec, FileBlockWrapper } from "@blocknote/react";
 import { resolveFileUrl } from "@/lib/files";
+import ResizeSides from "./ResizeSides";
 
 // PDF block: reads the PDF right inside the note, using PDF.js (Mozilla's free PDF reader).
 // Works the same on computers, iPhone and iPad. Drag a PDF into a note to create one.
@@ -72,13 +73,31 @@ function PdfPage({ pdf, n, width, zoom }: { pdf: PdfDoc; n: number; width: numbe
   );
 }
 
-function PdfViewer({ url, height, collapsed, onToggle }: { url: string; height: number; collapsed: boolean; onToggle?: () => void }) {
+// "Open" shows the PDF in a new tab, even when the file isn't labelled as a PDF (which would make the browser download it)
+const openPdf = (src: string) => (e: React.MouseEvent) => {
+  e.preventDefault();
+  const win = window.open("", "_blank");
+  fetch(src)
+    .then((r) => r.blob())
+    .then((b) => {
+      const u = URL.createObjectURL(new Blob([b], { type: "application/pdf" }));
+      if (win) win.location.href = u;
+      else window.open(u, "_blank");
+    })
+    .catch(() => {
+      if (win) win.location.href = src;
+    });
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: string; height: number; collapsed: boolean; onToggle?: () => void; editor?: any; block?: any }) {
   const [src, setSrc] = useState<string | null>(null);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -122,7 +141,8 @@ function PdfViewer({ url, height, collapsed, onToggle }: { url: string; height: 
   }, []);
 
   return (
-    <div className={`pdf-viewer ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()} style={block?.props?.width ? { width: block.props.width } : undefined}>
+      {editor && block && !collapsed && <ResizeSides editor={editor} block={block} holder={holder} />}
       <div className="pdf-tools">
         <span className="pdf-label">{collapsed ? "PDF" : pdf ? `${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"}` : error || "Loading PDF…"}</span>
         <span style={{ flex: 1 }} />
@@ -137,7 +157,7 @@ function PdfViewer({ url, height, collapsed, onToggle }: { url: string; height: 
           <button className="pdf-toggle" onClick={onToggle}>{collapsed ? "Show" : "Hide"}</button>
         )}
         {src && (
-          <a href={src} target="_blank" rel="noreferrer">
+          <a href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)}>
             Open ↗
           </a>
         )}
@@ -158,6 +178,7 @@ export const PdfBlock = createReactBlockSpec(
       url: { default: "" },
       caption: { default: "" },
       height: { default: 720 },
+      width: { default: 0 },
       collapsed: { default: false },
     },
     content: "none",
@@ -169,6 +190,8 @@ export const PdfBlock = createReactBlockSpec(
       <FileBlockWrapper {...(props as any)} buttonIcon={<span>📄</span>}>
         {props.block.props.url ? (
           <PdfViewer
+            editor={props.editor}
+            block={props.block}
             url={props.block.props.url}
             height={props.block.props.height}
             collapsed={props.block.props.collapsed}

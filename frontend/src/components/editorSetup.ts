@@ -1,5 +1,5 @@
 "use client";
-import { BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs, defaultInlineContentSpecs } from "@blocknote/core";
+import { BlockNoteSchema, createCodeBlockSpec, createHeadingBlockSpec, defaultBlockSpecs, defaultInlineContentSpecs } from "@blocknote/core";
 import { en } from "@blocknote/core/locales";
 import { codeBlockOptions, syntaxHighlighter } from "@blocknote/code-block";
 import { withMultiColumn, multiColumnDropCursor, locales as columnLocales } from "@blocknote/xl-multi-column";
@@ -9,7 +9,7 @@ import { CalloutBlock } from "./CalloutBlock";
 import { EmbedBlock } from "./EmbedBlock";
 import { ContentsBlock } from "./ContentsBlock";
 import { DateMention } from "./DateMention";
-import { PlainCheck, PlainQuote } from "./PlainQuote";
+import { PlainBullet, PlainCheck, PlainNumbered, PlainQuote, PlainToggle } from "./PlainQuote";
 import { PdfBlock } from "./PdfBlock";
 import { DatabaseBlock } from "./database/DatabaseBlock";
 import { NoteLink } from "./NoteLink";
@@ -23,6 +23,11 @@ export const schema = withMultiColumn(
       codeBlock: createCodeBlockSpec(codeBlockOptions),
       quote: PlainQuote(),
       checkListItem: PlainCheck(),
+      // only what the / menu has: one heading size, no lists
+      heading: createHeadingBlockSpec({ levels: [1], allowToggleHeadings: false }),
+      bulletListItem: PlainBullet(),
+      numberedListItem: PlainNumbered(),
+      toggleListItem: PlainToggle(),
       callout: CalloutBlock(),
       embed: EmbedBlock(),
       contents: ContentsBlock(),

@@ -916,3 +916,24 @@ html[data-theme="dark"] .bn-container .bn-formatting-toolbar .bn-button:hover, h
 .bn-side-menu button:focus, .bn-side-menu button:focus-visible, .bn-side-menu [draggable]:focus-visible, .bn-side-menu *:focus-visible { outline: none !important; box-shadow: none !important; }
 /* phone: columns stack instead of squeezing */
 @media (max-width: 760px) { .bn-block-column-list { flex-direction: column !important; } .bn-block-column { width: 100% !important; flex: none !important; padding: 0 !important; } }
+
+/* no floating peek sidebar: it only opens with the button or Ctrl+\ */
+.side-peek, .app.side-hidden .side-peek { display: none !important; }
+.app.side-hidden .sidebar, .app.side-hidden .sidebar:hover { transform: translateX(-100%) !important; box-shadow: none !important; }
+
+/* PDF and embeds: side handles to change the width, like images */
+.sizable { position: relative; max-width: 100%; }
+.resize-side { position: absolute; top: 50%; width: 8px; height: 40px; margin-top: -20px; border-radius: 4px; background: #000; border: 1px solid #fff; cursor: ew-resize; opacity: 0; transition: opacity 0.15s; z-index: 5; touch-action: none; }
+.resize-side.left { left: 6px; } .resize-side.right { right: 6px; }
+.sizable:hover .resize-side { opacity: 1; }
+
+/* PDF scrollbar follows the theme */
+.pdf-pages { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.3) transparent; }
+html[data-theme="dark"] .pdf-pages { scrollbar-color: rgba(255, 255, 255, 0.25) #111112; }
+html[data-theme="dark"] .pdf-pages::-webkit-scrollbar { background: #111112; }
+html[data-theme="dark"] .pdf-pages::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.25); border-radius: 4px; }
+
+/* headings: one size (old smaller headings show at the same size) */
+.bn-editor [data-content-type="heading"] { --level: 1.75em !important; }
+body.resizing-block iframe, body.resizing-block canvas { pointer-events: none; }
+body.resizing-block { cursor: ew-resize; user-select: none; }

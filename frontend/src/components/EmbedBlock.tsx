@@ -1,4 +1,6 @@
 "use client";
+import ResizeSides from "./ResizeSides";
+import { useRef } from "react";
 import { useEffect, useState } from "react";
 import { createReactBlockSpec } from "@blocknote/react";
 import { api } from "@/lib/api";
@@ -49,10 +51,29 @@ function LinkCard({ url }: { url: string }) {
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function EmbedView({ block, editor, url }: { block: any; editor: any; url: string }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const video = videoUrl(url);
+  const w = block.props.width as number;
+  return (
+    <div ref={holder} className="embed sizable" contentEditable={false} style={w ? { width: w } : undefined}>
+      {video ? (
+        <div className="embed-video">
+          <iframe src={video} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen title="Video" />
+        </div>
+      ) : (
+        <LinkCard url={url} />
+      )}
+      {video && <ResizeSides editor={editor} block={block} holder={holder} />}
+    </div>
+  );
+}
+
 export const EmbedBlock = createReactBlockSpec(
   {
     type: "embed",
-    propSchema: { url: { default: "" } },
+    propSchema: { url: { default: "" }, width: { default: 0 } },
     content: "none",
   },
   {
@@ -76,18 +97,7 @@ export const EmbedBlock = createReactBlockSpec(
           </div>
         );
       }
-      const video = videoUrl(url);
-      return (
-        <div className="embed" contentEditable={false}>
-          {video ? (
-            <div className="embed-video">
-              <iframe src={video} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen title="Video" />
-            </div>
-          ) : (
-            <LinkCard url={url} />
-          )}
-        </div>
-      );
+      return <EmbedView block={block} editor={editor} url={url} />;
     },
     toExternalHTML: ({ block }) => (
       <p>
