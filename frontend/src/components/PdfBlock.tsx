@@ -97,6 +97,37 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(1);
+  const [full, setFull] = useState(false);
+  // full screen: the whole PDF box fills the screen; Esc goes back
+  const toggleFull = () => {
+    const el = holder.current;
+    if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen?.().catch(() => {});
+  };
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === holder.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  // the page counter follows scrolling: the page whose top is nearest the top of the box
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const on = () => {
+      const pages = el.querySelectorAll(".pdf-page");
+      const top = el.getBoundingClientRect().top + 40;
+      let n = 1;
+      pages.forEach((p: Element, i: number) => {
+        if (p.getBoundingClientRect().top <= top) n = i + 1;
+      });
+      setPage(n);
+    };
+    on();
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, [pdf]);
 
   useEffect(() => {
     let alive = true;
@@ -142,24 +173,47 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
   return (
     <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
       <div className="pdf-tools">
-        <span className="pdf-label">{collapsed ? "PDF" : pdf ? `${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"}` : error || "Loading PDF…"}</span>
-        <span style={{ flex: 1 }} />
-        {!collapsed && (
-          <>
-            <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}>−</button>
-            <span>{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom((z) => Math.min(3, z + 0.25))}>+</button>
-          </>
-        )}
-        {onToggle && (
-          <button className="pdf-toggle" onClick={onToggle}>{collapsed ? "Show" : "Hide"}</button>
-        )}
-        {src && (
-          <a href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)}>
-            Open ↗
-          </a>
-        )}
+        {/* left: only shown while loading, on error, or when minimised */}
+        <span className="pdf-label">{collapsed ? "PDF" : !pdf ? error || "Loading PDF…" : ""}</span>
+        {/* middle: zoom */}
+        <span className="pdf-zoom">
+          {!collapsed && (
+            <>
+              <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} title="Zoom out">−</button>
+              <span>{Math.round(zoom * 100)}%</span>
+              <button onClick={() => setZoom((z) => Math.min(3, z + 0.25))} title="Zoom in">+</button>
+            </>
+          )}
+        </span>
+        {/* right: minimise, full screen, open in the browser */}
+        <span className="pdf-win">
+          {onToggle && (
+            <button className="pdf-icon" onClick={onToggle} title={collapsed ? "Show" : "Minimise"}>
+              {collapsed ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 9l4-4 4 4" /></svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 7.5h8" /></svg>
+              )}
+            </button>
+          )}
+          {(
+            <button className="pdf-icon" onClick={() => { if (collapsed) onToggle?.(); toggleFull(); }} title={full ? "Exit full screen (Esc)" : "Full screen"}>
+              {full ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="4.5" y="2.5" width="7" height="7" rx="0.5" /><path d="M2.5 4.5v7h7" /></svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="8" height="8" rx="0.5" /></svg>
+              )}
+            </button>
+          )}
+          {src && (
+            <a className="pdf-icon" href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)} title="Open in the browser">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M5.5 3H3v8h8V8.5" /><path d="M8 3h3v3" /><path d="M11 3L6.5 7.5" /></svg>
+            </a>
+          )}
+        </span>
       </div>
+      {/* which page you're on, floating at the bottom of the PDF */}
+      {pdf && !collapsed && <span className="pdf-pageno">{page} / {pdf.numPages}</span>}
       <div ref={box} className="pdf-pages" style={{ height, display: collapsed ? "none" : undefined }}>
         {pdf && width > 0 && Array.from({ length: pdf.numPages }, (_, i) => <PdfPage key={i} pdf={pdf} n={i + 1} width={width} zoom={zoom} />)}
       </div>
