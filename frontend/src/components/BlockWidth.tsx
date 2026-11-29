@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 // Widths snap in quarter-page steps (½, ¾, full, 1¼ …) and can go wider than the page, up to the window.
 // Saved per block in the page's properties (__widths: { blockId: factor }), so every device shows the same.
 const TYPES = ["image", "video", "codeBlock", "pdf", "embed", "table", "database"];
+// column rows sit straight in the page (no block wrapper), so they are found and sized separately
+const ROW = (id: string) => `.bn-block-column-list[data-id="${id}"]`;
 const STEP = 0.25;
 const MIN = 0.5;
 
@@ -18,7 +20,7 @@ const LIMIT = "calc(100vw - var(--side-w) - 72px)";
 
 function rule(id: string, f: number) {
   const w = `min(calc(100% * ${f}), ${LIMIT})`;
-  const both = sel(id).split(", ");
+  const both = [...sel(id).split(", "), ROW(id)];
   const inner = (x: string) => both.map((b) => `${b} ${x}`).join(", ");
   return `${both.join(", ")} { width: ${w} !important; max-width: none !important; margin-left: calc((100% - ${w}) / 2) !important; margin-right: 0 !important; }
 ${[".bn-visual-media-wrapper", ".bn-file-block-content-wrapper", ".pdf-viewer", ".embed", ".db-scroll", ".tableWrapper"].map(inner).join(", ")} { width: 100% !important; max-width: 100% !important; }
@@ -38,10 +40,11 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
     // and the handles sit just outside the block, so the strip beside it counts too
     const find = (e: { clientX: number; clientY: number }) => {
       if (drag.current) return;
-      const blocks = document.querySelectorAll(".bn-editor > .bn-block-group > .bn-block-outer");
+      const blocks = document.querySelectorAll(".bn-editor > .bn-block-group > .bn-block-outer, .bn-editor > .bn-block-group > .bn-block-column-list");
       for (const block of blocks as NodeListOf<HTMLElement>) {
-        const content = block.querySelector(CONTENT) as HTMLElement | null;
-        if (!content || !TYPES.includes(content.dataset.contentType || "")) continue;
+        const isRow = block.classList.contains("bn-block-column-list");
+        const content = isRow ? block : (block.querySelector(CONTENT) as HTMLElement | null);
+        if (!content || (!isRow && !TYPES.includes(content.dataset.contentType || ""))) continue;
         const r = content.getBoundingClientRect();
         if (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left - 40 && e.clientX <= r.right + 40) {
           setHover((h) => (h && h.id === block.dataset.id && h.rect.width === r.width && h.rect.top === r.top ? h : { id: block.dataset.id!, rect: r }));
@@ -65,8 +68,9 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
     e.preventDefault();
     e.stopPropagation();
     const id = hover.id;
-    const outer = document.querySelector(`.bn-block-outer[data-id="${id}"]`) as HTMLElement | null;
-    const content = outer?.querySelector(CONTENT) as HTMLElement | null;
+    const row = document.querySelector(ROW(id)) as HTMLElement | null;
+    const outer = row ? (row.parentElement as HTMLElement) : (document.querySelector(`.bn-block-outer[data-id="${id}"]`) as HTMLElement | null);
+    const content = row ?? (outer?.querySelector(CONTENT) as HTMLElement | null);
     if (!outer || !content) return;
     const col = outer.getBoundingClientRect().width; // 100% = the page column
     const main = document.querySelector(".main")?.getBoundingClientRect().width ?? window.innerWidth;

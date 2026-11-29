@@ -41,7 +41,8 @@ export default function ColumnAdder({ editor }: { editor: Ed }) {
         const left = rowEl.getBoundingClientRect().left;
         const want = live.current[id] ?? factorOf(row) * base;
         const w = Math.max(base, Math.min(want, maxRight() - left));
-        if (w > base + 1) rules.push(`.bn-block-column-list[data-id="${CSS.escape(id)}"] { width: ${Math.round(w)}px; max-width: none; }`);
+        // row width is now set by the shared side handles (BlockWidth), not here
+        if (false && w > base + 1) rules.push(`.bn-block-column-list[data-id="${CSS.escape(id)}"] { width: ${Math.round(w)}px; max-width: none; }`);
       }
       st.textContent = rules.join("\n");
     }
@@ -188,12 +189,7 @@ export default function ColumnAdder({ editor }: { editor: Ed }) {
   return (
     <div
       className="col-edge"
-      title="Drag to make the columns wider"
-      style={{ top: at.top, left: at.left, height: at.height }}
-      onMouseDown={(e) => {
-        if ((e.target as HTMLElement).closest(".col-add")) return;
-        startDrag.current(e, at.id);
-      }}
+      style={{ top: at.top, left: at.left + 16, height: at.height }}
     >
       <button className="col-add" title="Add a column" aria-label="Add a column" onMouseDown={(e) => e.preventDefault()} onClick={add}>
         +
