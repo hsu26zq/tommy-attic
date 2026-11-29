@@ -1,16 +1,43 @@
 // Self-hosted database: one SQLite file (DATA_DIR/notes.db).
 // It answers the same small set of calls the app used with Supabase
 // (from().select().eq()…, insert, update, delete, rpc), so the routes stay unchanged.
-import { DatabaseSync } from "node:sqlite";
+import Database from "better-sqlite3-multiple-ciphers";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync } from "node:fs";
+import { BACKUP_DIR, DATA_DIR as DIR, DB_FILE, ensureDirs } from "../store/paths.js";
+import { dataKeys } from "../store/keys.js";
+import { MIGRATIONS } from "../store/schema.js";
 
-export const DATA_DIR = process.env.DATA_DIR ?? "./data";
-mkdirSync(DATA_DIR, { recursive: true });
+export const DATA_DIR = DIR;
+ensureDirs();
 
-export const sqlite = new DatabaseSync(join(DATA_DIR, "notes.db"));
-sqlite.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+// Encrypted with SQLCipher (AES-256). Opening it needs the data key; the key never touches the folder unwrapped.
+export const sqlite = new Database(DB_FILE);
+sqlite.pragma("cipher='sqlcipher'");
+sqlite.pragma(`key="x'${dataKeys().db.toString("hex")}'"`);
+sqlite.pragma("journal_mode = WAL");
+sqlite.pragma("foreign_keys = ON");
+sqlite.pragma("busy_timeout = 5000");
+
+// Upgrade scripts: run any new ones inside one transaction, after a safety copy of the database
+sqlite.exec("CREATE TABLE IF NOT EXISTS migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)");
+{
+  const done = new Set((sqlite.prepare("SELECT id FROM migrations").all() as { id: number }[]).map((r) => r.id));
+  const todo = MIGRATIONS.filter((m) => !done.has(m.id));
+  if (todo.length) {
+    if (done.size && existsSync(DB_FILE)) {
+      sqlite.pragma("wal_checkpoint(TRUNCATE)");
+      copyFileSync(DB_FILE, `${BACKUP_DIR}/before-upgrade-${Date.now()}.db`);
+    }
+    sqlite.transaction(() => {
+      for (const m of todo) {
+        sqlite.exec(m.sql);
+        sqlite.prepare("INSERT INTO migrations (id, name, applied_at) VALUES (?, ?, ?)").run(m.id, m.name, new Date().toISOString());
+        console.log(`[db] upgrade ${m.id} applied: ${m.name}`);
+      }
+    })();
+  }
+}
 
 // Columns stored as JSON text and turned back into objects when read
 const JSON_COLS: Record<string, string[]> = {
@@ -24,35 +51,7 @@ const BOOL_COLS: Record<string, string[]> = {
 };
 const now = () => new Date().toISOString();
 
-sqlite.exec(`
-CREATE TABLE IF NOT EXISTS notes (
-  id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT 'Untitled', is_public INTEGER NOT NULL DEFAULT 0, slug TEXT,
-  content TEXT NOT NULL DEFAULT '[]', markdown TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-  published_at TEXT, ydoc TEXT, parent_id TEXT, position REAL NOT NULL DEFAULT 0, icon TEXT, deleted_at TEXT,
-  database_id TEXT, properties TEXT NOT NULL DEFAULT '{}', cover TEXT, wide INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS notes_parent ON notes(parent_id);
-CREATE INDEX IF NOT EXISTS notes_db ON notes(database_id);
-CREATE TABLE IF NOT EXISTS note_versions (
-  id TEXT PRIMARY KEY, note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, title TEXT, content TEXT,
-  markdown TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS versions_note ON note_versions(note_id);
-CREATE TABLE IF NOT EXISTS databases (
-  id TEXT PRIMARY KEY, note_id TEXT, columns TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL, view TEXT NOT NULL DEFAULT '{}'
-);
-CREATE TABLE IF NOT EXISTS devices (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT 'Unnamed device', token_hash TEXT, approved INTEGER NOT NULL DEFAULT 0,
-  user_agent TEXT, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS login_requests (
-  id TEXT PRIMARY KEY, poll_hash TEXT, status TEXT NOT NULL DEFAULT 'pending', token_hash TEXT, user_agent TEXT, ip TEXT,
-  created_at TEXT NOT NULL, expires_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS files (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL
-);
-`);
+
 
 // Defaults the database used to fill in by itself
 const DEFAULTS: Record<string, () => Record<string, unknown>> = {

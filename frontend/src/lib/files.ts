@@ -1,5 +1,5 @@
 "use client";
-import { supabase } from "./supabase";
+import { LOCAL, supabase } from "./supabase";
 
 // Files live in the private Supabase "files" bucket. Notes store "sb://files/<path>",
 // and a short-lived link is created whenever a file is shown.
@@ -22,8 +22,25 @@ async function shrinkImage(file: File): Promise<File> {
   }
 }
 
+// Self-hosted: files go to the app's own encrypted store and are referenced as "ta://files/<id>"
+const LOCAL_PREFIX = "ta://files/";
+
+async function localToken() {
+  return (await supabase().auth.getSession()).data.session?.access_token ?? "";
+}
+
 export async function uploadFile(original: File): Promise<string> {
   const file = await shrinkImage(original);
+  if (LOCAL) {
+    const res = await fetch("/api/files", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${await localToken()}`, "Content-Type": file.type || "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
+      body: file,
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error ?? "Upload failed");
+    return j.url as string;
+  }
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-80);
   const path = `${crypto.randomUUID()}-${safe}`;
   const { error } = await supabase().storage.from("files").upload(path, file, { contentType: file.type });
@@ -32,6 +49,11 @@ export async function uploadFile(original: File): Promise<string> {
 }
 
 export async function resolveFileUrl(url: string): Promise<string> {
+  if (url.startsWith(LOCAL_PREFIX)) {
+    const res = await fetch(`/api/files/${url.slice(LOCAL_PREFIX.length)}/link`, { headers: { Authorization: `Bearer ${await localToken()}` } });
+    const j = await res.json().catch(() => ({}));
+    return res.ok ? (j.url as string) : url;
+  }
   if (!url.startsWith(PREFIX)) return url;
   const { data, error } = await supabase().storage.from("files").createSignedUrl(url.slice(PREFIX.length), 60 * 60);
   if (error || !data) return url;

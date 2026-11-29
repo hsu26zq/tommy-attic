@@ -31,7 +31,7 @@ qr.post("/start", async (c) => {
     })
     .select("id,expires_at")
     .single();
-  if (error) throw new HTTPException(500, { message: error.message });
+  if (error || !data) throw new HTTPException(500, { message: error?.message ?? "Couldn't start sign-in" });
   return c.json({ id: data.id, pollSecret, expiresAt: data.expires_at });
 });
 

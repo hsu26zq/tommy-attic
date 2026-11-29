@@ -137,7 +137,7 @@ notes.patch("/:id", async (c) => {
     if (body.parent_id === id) throw new HTTPException(400, { message: "A page can't be inside itself" });
     if (body.parent_id) {
       const { data: path } = await c.var.db.rpc("note_ancestors", { target: body.parent_id });
-      if ((path ?? []).some((p: { id: string }) => p.id === id)) {
+      if (((path ?? []) as { id: string }[]).some((p) => p.id === id)) {
         throw new HTTPException(400, { message: "A page can't move inside its own sub-page" });
       }
     }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createReactBlockSpec } from "@blocknote/react";
 import { api, type Column, type Database, type DbView, type Row } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
+import { LOCAL, supabase } from "@/lib/supabase";
 import { optionsOf, valueText } from "./PropertyCell";
 import { type DbApi } from "./shared";
 import TableView from "./TableView";
@@ -24,6 +24,7 @@ async function loadEditable(id: string) {
 
 // Read-only views (like version history) read the database directly.
 async function loadPublic(id: string) {
+  if (LOCAL) return loadEditable(id); // self-hosted: the app's own server answers
   const sb = supabase();
   const [{ data: database }, { data: rows }] = await Promise.all([
     sb.from("databases").select("*").eq("id", id).maybeSingle(),

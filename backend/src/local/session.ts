@@ -6,21 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DATA_DIR, sqlite } from "./db.js";
 
-sqlite.exec(`
-CREATE TABLE IF NOT EXISTS sessions (
-  id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, last_used_at TEXT NOT NULL,
-  last_auth_at TEXT NOT NULL, expires_at TEXT NOT NULL, method TEXT
-);
-CREATE TABLE IF NOT EXISTS passkeys (
-  id TEXT PRIMARY KEY, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, transports TEXT, name TEXT, created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS login_tokens (
-  token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS settings (
-  id INTEGER PRIMARY KEY CHECK (id = 1), setup_code_hash TEXT, setup_expires_at TEXT, secret TEXT NOT NULL
-);
-`);
+
 
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
@@ -91,10 +77,10 @@ export function useSetupCode(code: string): "ok" | "invalid" | "expired" {
 export const hasPasskey = () => !!sqlite.prepare("SELECT 1 FROM passkeys LIMIT 1").get();
 
 // First start: nobody can log in yet, so print a setup link (also saved to DATA_DIR/setup-link.txt)
-export function announceSetupIfNeeded() {
+export function announceSetupIfNeeded(localUrl = "http://localhost:8787") {
   if (hasPasskey()) return;
   const code = makeSetupCode(24 * 60);
-  const base = (process.env.PUBLIC_URL ?? "http://localhost:8080").replace(/\/$/, "");
+  const base = (process.env.PUBLIC_URL ?? localUrl).replace(/\/$/, "");
   const link = `${base}/setup?code=${code}`;
   writeFileSync(join(DATA_DIR, "setup-link.txt"), link + "\n");
   console.log("\n  First start: open this link on your phone to set up Face ID (works once, for 24 hours):\n  " + link + "\n");

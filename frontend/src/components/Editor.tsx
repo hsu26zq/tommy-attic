@@ -55,7 +55,11 @@ type Props = {
   onReady?: (h: EditorHandle) => void;
 };
 
-const COLLAB_URL = process.env.NEXT_PUBLIC_COLLAB_URL ?? "ws://localhost:8080";
+// Self-hosted: live sync runs on the same server as the site, at /sync
+const COLLAB_URL =
+  process.env.NEXT_PUBLIC_MODE === "local" && typeof window !== "undefined"
+    ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/sync`
+    : (process.env.NEXT_PUBLIC_COLLAB_URL ?? "ws://localhost:8080");
 const COLORS = ["#2f6fde", "#d9730d", "#0f7b6c", "#9065b0", "#c14c8a"];
 
 function deviceLabel() {

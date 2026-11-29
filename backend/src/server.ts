@@ -1,0 +1,121 @@
+import { getRequestListener } from "@hono/node-server";
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { logger } from "hono/logger";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { WebSocketServer } from "ws";
+import { ensureDirs } from "./store/paths.js";
+import { startKeys, unlockWithRecovery, type KeyState } from "./store/keys.js";
+import { lockedPage } from "./lockedPage.js";
+
+// One program: the website, the API (/api/*) and live sync (WebSocket) on one port (design §4).
+// On a new machine the storage starts locked until the recovery key is entered.
+const PORT = Number(process.env.PORT ?? 8787);
+const HOST = process.env.HOST ?? "0.0.0.0";
+const FRONTEND = resolve(process.env.TA_FRONTEND ?? join(process.cwd(), "..", "frontend"));
+
+type Handler = (req: IncomingMessage, res: ServerResponse) => void;
+let api: Handler | null = null;
+let web: Handler | null = null;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let sync: { handleConnection: (ws: any, req: Request) => void } | null = null;
+
+async function bootApp() {
+  // imported only now: opening the database needs the unlocked keys
+  const { collabConfig } = await import("./collab.js");
+  const { Hocuspocus } = await import("@hocuspocus/server");
+  const routes = {
+    notes: (await import("./routes/notes.js")).default,
+    devices: (await import("./routes/devices.js")).default,
+    qr: (await import("./routes/qr.js")).default,
+    databases: (await import("./routes/databases.js")).default,
+    meta: (await import("./routes/meta.js")).default,
+    login: (await import("./routes/login.js")).default,
+    files: (await import("./routes/files.js")).default,
+    keys: (await import("./routes/keys.js")).default,
+  };
+  const { announceSetupIfNeeded } = await import("./local/session.js");
+  const { startJobs } = await import("./jobs.js");
+
+  const app = new Hono().basePath("/api");
+  if (process.env.TA_LOG_REQUESTS) app.use("*", logger());
+  app.get("/health", (c) => c.json({ ok: true, locked: false }));
+  app.route("/notes", routes.notes);
+  app.route("/devices", routes.devices);
+  app.route("/auth/qr", routes.qr);
+  app.route("/databases", routes.databases);
+  app.route("/meta", routes.meta);
+  app.route("/login", routes.login);
+  app.route("/files", routes.files);
+  app.route("/keys", routes.keys);
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+    console.error(err);
+    return c.json({ error: "Server error" }, 500);
+  });
+  api = getRequestListener(app.fetch) as Handler;
+  sync = new Hocuspocus(collabConfig);
+  startJobs();
+  announceSetupIfNeeded(`http://localhost:${PORT}`);
+}
+
+async function bootWeb() {
+  if (!existsSync(join(FRONTEND, ".next"))) {
+    console.warn(`[web] no built website at ${FRONTEND}; only the API is served`);
+    return;
+  }
+  const nextPath = join(FRONTEND, "node_modules", "next", "dist", "server", "next.js");
+  const mod = await import(pathToFileURL(nextPath).href);
+  const createNext = mod.default?.default ?? mod.default;
+  const nextApp = createNext({ dev: false, dir: FRONTEND, quiet: true });
+  await nextApp.prepare();
+  web = nextApp.getRequestHandler();
+}
+
+const lockedApi = new Hono().basePath("/api");
+lockedApi.get("/health", (c) => c.json({ ok: true, locked: true }));
+lockedApi.post("/unlock", async (c) => {
+  const { key } = await c.req.json().catch(() => ({ key: "" }));
+  if (!unlockWithRecovery(String(key ?? ""))) return c.json({ error: "That recovery key doesn't open this data" }, 401);
+  await bootApp();
+  return c.json({ ok: true });
+});
+const lockedHandler = getRequestListener(lockedApi.fetch) as Handler;
+
+export async function main() {
+  ensureDirs();
+  const state: KeyState = startKeys();
+  if (state === "missing-keys") {
+    console.error("\n  This data folder has notes but no keys.json. Restore keys.json from a backup to open it.\n");
+    process.exit(2);
+  }
+  if (state === "unlocked") await bootApp();
+  else console.log("\n  Your notes are locked on this machine. Open the app and enter your recovery key.\n");
+  await bootWeb();
+
+  const server = createServer((req, res) => {
+    const url = req.url ?? "/";
+    if (url.startsWith("/api/")) return (api ?? lockedHandler)(req, res);
+    if (!api) {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      return res.end(lockedPage);
+    }
+    if (web) return web(req, res);
+    res.writeHead(404).end("Website not built");
+  });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 50 * 1024 * 1024 });
+  server.on("upgrade", (req, socket, head) => {
+    if (!sync || !(req.url ?? "").startsWith("/sync")) return socket.destroy();
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const r = new Request(`http://localhost${req.url}`, { headers: req.headers as Record<string, string> });
+      sync!.handleConnection(ws, r);
+    });
+  });
+  server.listen(PORT, HOST, () => console.log(`\n  Tommy Attic is running: http://localhost:${PORT}\n`));
+  const stop = () => server.close(() => process.exit(0));
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+}
