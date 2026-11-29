@@ -97,6 +97,15 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
     window.addEventListener("pointerup", up);
   }
 
+  // double-click a handle: back to the normal width
+  function reset() {
+    if (!hover) return;
+    const next = { ...widths };
+    delete next[hover.id];
+    setLive((l) => { const c = { ...l }; delete c[hover.id]; return c; });
+    onSave(next);
+  }
+
   const r = hover?.rect;
   // handles sit just outside the block, so they never cover its scrollbar
   const top = r ? Math.max(r.top, 60) + (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 60)) / 2 - 20 : 0;
@@ -105,8 +114,8 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
       <style>{css}</style>
       {r && r.height > 0 && (
         <>
-          <span className="bw-handle" style={{ left: r.left - 14, top }} onPointerDown={(e) => start(-1, e)} />
-          <span className="bw-handle" style={{ left: r.right + 6, top }} onPointerDown={(e) => start(1, e)} />
+          <span className="bw-handle" title="Drag to resize · double-click to reset" style={{ left: r.left - 14, top }} onPointerDown={(e) => start(-1, e)} onDoubleClick={reset} />
+          <span className="bw-handle" title="Drag to resize · double-click to reset" style={{ left: r.right + 6, top }} onPointerDown={(e) => start(1, e)} onDoubleClick={reset} />
         </>
       )}
     </>

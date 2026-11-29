@@ -949,3 +949,10 @@ html[data-theme="dark"] .bw-handle { background: #e8e6e3; border-color: #000; }
 .bn-editor [data-file-block] .bn-resize-handle { display: none !important; }
 .resize-side { display: none !important; }
 @media (max-width: 760px) { .bw-handle { display: none; } }
+
+/* selected image / video / file: grey, like every other selection (not blue) */
+.bn-block-content.ProseMirror-selectednode > :after, .ProseMirror-selectednode > .bn-block-content > :after, .bn-block-content .ProseMirror-selectednode:after, .bn-inline-content .ProseMirror-selectednode:after { background-color: rgba(0, 0, 0, 0.05) !important; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18) !important; border-radius: 6px !important; }
+html[data-theme="dark"] .bn-block-content.ProseMirror-selectednode > :after, html[data-theme="dark"] .ProseMirror-selectednode > .bn-block-content > :after, html[data-theme="dark"] .bn-block-content .ProseMirror-selectednode:after { background-color: rgba(255, 255, 255, 0.06) !important; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25) !important; }
+/* the handle is placed by code; no flex nudging */
+.bn-side-menu { align-items: center !important; }
+.dot-plus-wrap { display: inline-flex; }

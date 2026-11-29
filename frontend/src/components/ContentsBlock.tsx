@@ -27,14 +27,14 @@ function Contents({ editor }: { editor: any }) {
   }, editor);
 
   if (!list.length) return <div className="contents empty">Add headings and they'll be listed here.</div>;
-  const top = Math.min(...list.map((h) => h.level));
+  // one heading size now, so every entry sits at the same level
   return (
     <nav className="contents" contentEditable={false}>
       {list.map((h) => (
         <a
           key={h.id}
           href={`#${h.id}`}
-          style={{ marginLeft: (h.level - top) * 16 }}
+          style={{ marginLeft: 0 }}
           onClick={(e) => {
             e.preventDefault();
             const el = document.querySelector(`.bn-block-outer[data-id="${CSS.escape(h.id)}"]`);

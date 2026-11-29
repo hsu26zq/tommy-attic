@@ -1,7 +1,7 @@
 "use client";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
@@ -158,6 +158,41 @@ function DotPlusHandle() {
   const suggest = useExtension(SuggestionMenu as any) as any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const block = useExtensionState(SideMenuExtension as any, { editor, selector: (s: any) => s?.block }) as any;
+  const wrap = useRef<HTMLSpanElement>(null);
+  // Every handle sits in one straight column at the page's left edge, centred on the block's first line of text
+  // (whatever the block's indent or width).
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = wrap.current;
+      if (!el || !block) return;
+      const outer = document.querySelector(`.bn-block-outer[data-id="${block.id}"]`) as HTMLElement | null;
+      const root = el.closest(".bn-container")?.querySelector(".bn-editor > .bn-block-group") as HTMLElement | null;
+      if (!outer || !root) return;
+      el.style.transform = "";
+      const me = el.getBoundingClientRect();
+      // the left edge of the text: the page, or the column the block is in
+      const col = outer.closest(".bn-block-column") as HTMLElement | null;
+      const edgeX = col ? col.getBoundingClientRect().left + (parseFloat(getComputedStyle(col).paddingLeft) || 0) : root.getBoundingClientRect().left;
+      const left = edgeX - 6 - me.width;
+      const content = outer.querySelector(":scope > .bn-block > .bn-block-content, :scope > .bn-block > .react-renderer > .bn-block-content") as HTMLElement | null;
+      let mid: number;
+      const text = content?.querySelector(".bn-inline-content") as HTMLElement | null;
+      if (text) {
+        const lh = parseFloat(getComputedStyle(text).lineHeight) || parseFloat(getComputedStyle(text).fontSize) * 1.5;
+        mid = text.getBoundingClientRect().top + lh / 2;
+      } else {
+        mid = (content ?? outer).getBoundingClientRect().top + 14;
+      }
+      el.style.transform = `translate(${Math.round(left - me.left)}px, ${Math.round(mid - (me.top + me.height / 2))}px)`;
+    };
+    place();
+    const id = window.setInterval(place, 150);
+    window.addEventListener("resize", place);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("resize", place);
+    };
+  }, [block]);
   if (!block) return null;
   const add = () => {
     const empty = Array.isArray(block.content) && block.content.length === 0;
@@ -166,6 +201,7 @@ function DotPlusHandle() {
     suggest.openSuggestionMenu("/");
   };
   return (
+    <span ref={wrap} className="dot-plus-wrap">
     <C.SideMenu.Button
       className="bn-button dot-plus"
       label="Click to add · drag to move"
@@ -178,6 +214,7 @@ function DotPlusHandle() {
         </span>
       }
     />
+    </span>
   );
 }
 
@@ -211,6 +248,48 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
       editor,
     });
   }, [editor, onReady]);
+
+  // When the last real block is dragged out of a column, the column is removed (and a row left with one column
+  // turns back into normal blocks). Clearing text inside a column, or adding a new empty column, keeps it.
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const blank = (b: any) => b.type === "paragraph" && (!b.content || b.content.length === 0) && (!b.children || b.children.length === 0);
+    let had = new Map<string, string[]>(); // column id -> ids of the blocks it held
+    const check = () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const now = new Map<string, any>();
+      const where = new Map<string, string>(); // block id -> column id ("" outside columns)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const walk = (blocks: any[], col: string) => {
+        for (const b of blocks) {
+          where.set(b.id, col);
+          if (b.type === "columnList") for (const c of b.children) { now.set(c.id, c); walk(c.children, c.id); }
+          else if (b.children?.length) walk(b.children, col);
+        }
+      };
+      walk(editor.document, "");
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const gone: any[] = [];
+      for (const [id, col] of now) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (!col.children.every(blank)) continue;
+        const moved = (had.get(id) ?? []).some((bid) => where.has(bid) && where.get(bid) !== id);
+        if (moved) gone.push(col);
+      }
+      had = new Map();
+      for (const [id, col] of now) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        had.set(id, col.children.filter((b: any) => !blank(b)).map((b: any) => b.id));
+      }
+      if (gone.length) {
+        try {
+          editor.removeBlocks(gone);
+        } catch {}
+      }
+    };
+    check();
+    return editor.onChange(check);
+  }, [editor]);
 
   // Tab always stays in the text: if a line can't indent (or outdent) any further, nothing happens,
   // instead of the browser moving focus to the block handle
