@@ -1,9 +1,9 @@
-# Runs on every pull request and every push to main. Nothing should merge unless this is green.
+# Runs on every push to any branch (so a pull request shows its result) and can be started by hand.
+# Nothing should merge unless this is green.
 name: CI
 on:
-  pull_request:
   push:
-    branches: [main]
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
