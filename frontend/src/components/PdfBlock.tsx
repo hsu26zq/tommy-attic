@@ -73,6 +73,15 @@ function PdfPage({ pdf, n, width, zoom }: { pdf: PdfDoc; n: number; width: numbe
 }
 
 // "Open" shows the PDF in a new tab, even when the file isn't labelled as a PDF (which would make the browser download it)
+// clicks inside the PDF stay inside it: the editor must not move the cursor (a double click jumped to the first line)
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+// a click in the PDF must not wake up the editor: it put the cursor on the first line and jumped there
+// (buttons still get their click; the PDF itself is pictures, so there is nothing to select)
+const down = (e: React.MouseEvent) => {
+  e.stopPropagation();
+  e.preventDefault();
+};
+const KEEP = { onMouseDown: down, onMouseUp: stop, onClick: stop, onDoubleClick: stop, onPointerUp: stop } as const;
 const isIOS = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 const openPdf = (src: string) => (e: React.MouseEvent) => {
   // iPhone / iPad Safari shows a blank tab for the download-then-open way: let the link open the file itself
@@ -168,7 +177,7 @@ function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { 
       else if (src) window.open(src, "_blank");
     };
     return (
-      <div ref={holder} className="pdf-desk" contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={holder} className="pdf-desk" contentEditable={false} {...KEEP}>
         <button
           className="pdf-desk-icon"
           title={onToggle ? "Open the PDF" : "Open in the browser"}
@@ -190,7 +199,7 @@ function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { 
   }
 
   return (
-    <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} {...KEEP}>
       {/* touch: stop the first tap from just selecting the block, so every button works on the first tap */}
       <div className="pdf-tools" onPointerDown={(e) => { if (e.pointerType !== "mouse") { e.preventDefault(); e.stopPropagation(); } }} onTouchStart={(e) => e.stopPropagation()}>
         {/* left: one minimise / expand button (flat line when open, square when minimised) */}

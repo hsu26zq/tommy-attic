@@ -1009,6 +1009,6 @@ button:focus, button:focus-visible, a:focus, a:focus-visible, [role="button"]:fo
 .pdf-desk-icon:active { background: var(--active); }
 .pdf-desk-paper { fill: #ffffff; stroke: #b9b9bd; stroke-width: 1.3; }
 .pdf-desk-fold { fill: #ececee; stroke: #b9b9bd; stroke-width: 1.3; stroke-linejoin: round; }
-html[data-theme="dark"] .pdf-desk-paper { fill: #1c1c1e; stroke: #4a4a4e; }
-html[data-theme="dark"] .pdf-desk-fold { fill: #2a2a2d; stroke: #4a4a4e; }
 .pdf-desk-name { font-size: 12px; line-height: 1.3; text-align: center; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
+/* the PDF is pictures of pages: nothing to select, so a double click can't move the editor's cursor */
+.pdf-viewer, .pdf-desk { -webkit-user-select: none; user-select: none; }
