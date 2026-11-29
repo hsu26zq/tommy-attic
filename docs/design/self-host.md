@@ -1,6 +1,6 @@
 # Design: Tommy Attic self-host
 
-Status: approved decisions included, ready to build · Author: Claude, for Tommy · Date: 2026-11-29
+Status: approved, building · Author: Claude, for Tommy · Date: 2026-11-29
 
 ## 1. What this is
 
@@ -50,75 +50,118 @@ One process serves everything. Nothing else needs installing: no Docker, no Node
 ```
 Tommy Attic\
   TommyAttic.exe          the program (replaced on update)
-  notes.db                all pages and app data (SQLite, one file)
-  files\                  big uploads, one folder per file
-    01HZX3…\report.pdf
-    01HZX4…\image.png
-  backups\                local nightly copies (last 7 kept)
-  settings.json           port, backup choices, the secure-link key (no secrets about backups)
-  logs\                   error logs (last 14 days)
+  data\
+    notes.db              all items and app data (SQLite, encrypted)
+    blobs\               file contents, chunked and encrypted
+      3f\a9\3fa9c1…
+      b2\07\b207e4…
+  backups\               local nightly copies (last 7 kept, encrypted)
+  settings.json           port, backup choices, secure-link settings (no keys)
+  logs\                  error logs (last 14 days, no note content)
 ```
 
-- **Portable:** the program finds its data next to itself. Move the folder and everything moves.
-- **The only thing that doesn't travel** is "start with Windows". The app asks once on each PC.
+- **Portable:** the program finds its data next to itself. Move the folder and everything moves. On a new
+  machine the recovery key is entered once (§9.2), because the system key store doesn't travel.
+- **Nothing in the folder is readable without the app.** Files and notes are managed only in the app; the
+  folder is storage, like a cloud provider's disks.
+- **The only setting that doesn't travel** is "start with the computer". The app asks once on each machine.
 - **Platforms:** Windows (`.exe`), macOS (`.app` / `.dmg`) and Linux (`.deb`) from day one, all built and
-  tested from the same code on every release. Docker is an extra option for servers and NAS boxes.
+  tested from the same code on every release. A Docker image is built from the same code for servers, NAS
+  boxes and cloud hosts.
 
 ## 6. How data is stored
 
+The model follows how large products store data: **structured data in a database, file contents in a blob
+store, the database pointing to the blobs.** Everything the user sees is an *item*.
+
 ### 6.1 Rules
 
-1. Every item has exactly one source of truth. Copies (markdown, search index, device caches) can always
-   be rebuilt from it.
-2. IDs are long random codes (ULIDs), never 1, 2, 3. They sort by time and never clash across devices or
-   servers.
-3. Every format change goes through a numbered upgrade script (§6.5). Old data is never left behind.
-4. Pages point to files by ID, never by path.
+1. **One source of truth per fact.** Everything else (markdown, previews, search index, device caches) is
+   derived and can be rebuilt.
+2. **IDs are ULIDs:** long, random, time-sortable. Never 1, 2, 3, so nothing clashes across devices,
+   servers or merged data.
+3. **Names live in the database, never on disk.** Renaming or moving is a database change; stored bytes
+   never move.
+4. **Stored bytes are immutable.** A blob chunk is written once and never edited. Changing a file writes
+   new chunks.
+5. **Every format change is a numbered upgrade script** (§6.8). Old data is always upgraded, never left
+   behind.
+6. **Everything at rest is encrypted** (§9).
 
-### 6.2 Pages (`notes.db`)
+### 6.2 Items
+
+One table, one row for everything the user can see, move, link, share or trash.
 
 | Field | Meaning |
 |---|---|
-| `id` | random code |
-| `workspace_id` | which space it belongs to (one today, see §10) |
-| `parent_id`, `position` | where it sits in the sidebar |
-| `title`, `icon`, `cover`, `wide`, `pinned` | how it looks |
-| `ydoc` | **live-sync data: the real content** |
-| `content` | the same content as blocks, for the app to read fast |
-| `markdown` | the same content as plain text, for search, AI and the readable copy |
-| `database_id`, `properties` | when the page is a row of a database |
-| `is_public`, `slug`, `published_at` | sharing |
-| `created_by`, `created_at`, `updated_at`, `deleted_at` | history and trash |
-| `schema_version` | which format this row is in |
+| `id` | ULID |
+| `type` | `page`, `file`, `database`, `row` (new types later: whiteboard, bookmark, audio…) |
+| `workspace_id` | which space it belongs to (one today, §10) |
+| `parent_id`, `position` | place in the tree (fractional position, so moves touch one row) |
+| `title`, `icon`, `cover` | how it shows; for a file, `title` is its name, e.g. `report.pdf` |
+| `props` | type-specific small settings (wide, pinned, database values for a row) |
+| `created_by`, `created_at`, `updated_at`, `deleted_at` | ownership, history, trash |
+| `version` | row format version |
 
-`content` and `markdown` are derived from `ydoc` on every save, so they can't drift.
+Because everything is an item, the sidebar, search, trash, history, permissions and links work the same for
+pages and files.
 
-Other tables: `note_versions` (page history), `databases` (database blocks), `users`, `workspaces`,
-`members`, `passkeys`, `devices`, `sessions`, `login_requests`, `files`, `settings`, `api_keys` (AI and
-other apps), `migrations`.
+### 6.3 Page content
 
-### 6.3 Files
+- Stored as **live-sync data (Yjs)**: a snapshot plus the edits since that snapshot (`page_updates`).
+  Every ~500 edits, or on idle, edits are folded into a new snapshot.
+- On each save the server derives `blocks` (structured JSON, for fast reads) and `markdown` (for search,
+  AI, export). Derived columns can always be rebuilt from the Yjs data.
+- **Page history** (`page_versions`) keeps snapshots at meaningful points (on idle, before restore, daily).
 
-- The real file sits in `files\<id>\<real name>`: you can see and open it, and two files with the same name
-  never clash. The layout matches cloud storage keys (`<id>/<name>`), so moving to the cloud later needs no
-  renaming.
-- The `files` table keeps one record per file: `id`, `workspace_id`, `name`, `type`, `size`, `sha256`
-  (fingerprint, to spot duplicates and damage), `page_id`, `created_by`, `created_at`, `deleted_at`.
-- Small things (thumbnails, icons, under about 100 KB) go inside `notes.db`, where they are faster.
-- **Rule:** manage files in the app. Explorer is for opening, copying and emergencies. On start, the app
-  checks every record against the folder and lists anything missing or changed. Nothing fails silently.
-- Videos stream (range requests), so playback starts at once and skipping works.
+### 6.4 Files and the blob store
 
-### 6.4 Readable copy and export
+**Upload path:**
 
-- **Export (always available):** one button writes every page as markdown, plus its files, into a folder
-  or a `.zip` the user picks. This is the way to get notes out of the app.
-- **Readable copy (setting, off by default):** when turned on, every page is also kept as
-  `Readable\<page path>.md`, updated a few seconds after each edit. Read-only; edits there are not loaded
-  back. Off by default to keep one clear source of truth and avoid "I edited the .md, why didn't it
-  change?".
+1. The file is cut into **4 MiB chunks**.
+2. Each chunk gets an ID: `HMAC-SHA256(workspace key, chunk bytes)`. Same bytes, same ID, so duplicates are
+   stored once. The keyed hash means a chunk ID reveals nothing about the content.
+3. Each new chunk is **encrypted** (AES-256-GCM, random nonce, with its ID as associated data) and written
+   once to `blobs\<2 chars>\<2 chars>\<id>`, with an atomic write (temp file, then rename).
+4. A `blobs` row is added or its `ref_count` raised: `id`, `size`, `stored_size`, `ref_count`, `created_at`.
+5. The file's record (`file_info`) lists its chunks in order, plus `sha256` of the whole original (to check
+   integrity end to end), `mime`, `size`.
+6. An item of type `file` is created, or an existing one points to the new `file_info` (new version).
 
-### 6.5 Upgrades
+**Download path:** look up the item, check permission, read its chunk list, decrypt chunks in order, stream
+them out with the item's current name. **Range requests** map to the chunks covering that range, so videos
+start at once and skipping only reads the needed chunks.
+
+**Delete path:** the item goes to trash (soft delete). After 30 days, or on "empty trash", the item is
+removed and chunk `ref_count`s drop. A background **garbage collector** deletes chunks that reach zero and
+are older than one hour (so an in-progress upload is never collected).
+
+**Integrity:** a background **scrubber** re-reads chunks on a slow cycle and checks the encryption tag and
+the whole-file `sha256`. A damaged chunk is restored from the latest backup and reported.
+
+**Derived files:** thumbnails, page images of PDFs, smaller video versions. Stored as blobs too, marked
+derived, and rebuilt on demand if missing.
+
+### 6.5 Links
+
+`links(from_item, to_item, kind)` with kinds `mention`, `embed`, `child`. Kept in step with page content on
+every save. Gives backlinks for pages and files alike, and lets the garbage collector know what is still in
+use.
+
+### 6.6 Other tables
+
+`databases` (columns, views), `workspaces`, `users`, `members` (role per workspace), `passkeys`,
+`devices`, `sessions`, `login_requests`, `api_keys` (AI and other apps), `settings`, `jobs` (background
+work queue), `audit_log` (logins, device changes, key changes), `migrations`.
+
+### 6.7 Export and readable copy
+
+- **Export (always available):** writes every page as markdown with its files under their real names, into
+  a folder or `.zip`. This, the app, and the recovery tool (§13) are the only ways to get data out.
+- **Readable copy (setting, off by default):** keeps every page as a plain `.md` file, updated after edits.
+  Turning it on shows a warning that these copies are **not encrypted**.
+
+### 6.8 Upgrades
 
 `migrations` holds the number of the last script that ran. On start, the app runs any newer scripts inside
 one transaction, after copying `notes.db` to `backups\` first. If a script fails, the copy is put back and
@@ -166,25 +209,44 @@ can get it.
 
 ## 9. Security
 
+### 9.1 What is protected, and how
+
 | Threat | Protection |
 |---|---|
-| Someone listening between phone and PC | Cloudflare Tunnel (HTTPS) |
-| PC stolen | BitLocker on the disk (set up by Tommy) |
-| Phone stolen | iPhone passcode locks the stored copy, plus remove it from the Devices page |
-| Google reading backups | backups locked (encrypted) before upload with a recovery key (see §13) |
+| Someone listening between a device and the server | Cloudflare Tunnel (HTTPS) |
+| Machine or folder stolen / copied | `notes.db` encrypted (SQLCipher, AES-256), every blob chunk encrypted (AES-256-GCM). Keys are not in the folder. |
+| Phone stolen | iPhone passcode locks the stored copy; remove it on the Devices page |
+| Google reading backups | backups are the same encrypted chunks and database; Google stores only ciphertext |
 | Someone at a borrowed computer | nothing stored, idle logout, Devices page hidden |
-| A leaked AI key | each key is separate, read-only by default, can be turned off, all edits go to page history |
+| A leaked AI key | separate per app, read-only by default, revocable, every edit in page history |
+| Someone at an unlocked trusted device | Face ID required for device changes, key changes and export |
 
-**Why not full end-to-end encryption:** the server is Tommy's own PC, so it mostly protects him from
-himself. It would cost server search, AI access, sharing and link previews, and a lost key would lose
-every note. Disk lock plus locked backups give nearly the same protection without those losses.
+### 9.2 Keys
+
+- **Master key (KEK):** random 256-bit key, kept in the system key store (Windows Credential Manager,
+  macOS Keychain, Linux Secret Service). Never written to the folder.
+- **Data keys:** one for the database, one per workspace for blobs (encryption + chunk IDs). Stored in the
+  database header area, **wrapped** (encrypted) by the master key. Swapping the master key only re-wraps
+  these small keys; no data is re-encrypted.
+- **Recovery key:** made at first setup, shown once as 24 words. It also wraps the data keys, so a new
+  machine can unlock everything with it. The setup screen makes the user save it (download, print or
+  password manager) and type back part of it before continuing. It can be shown again from a trusted
+  device after Face ID, and replaced.
+- **If the recovery key and every machine are lost, the data cannot be opened.** The setup screen says so
+  plainly.
+
+### 9.3 Why not end-to-end encryption between devices
+
+The server is the user's own machine and needs to read notes for search, AI access, sharing and previews.
+Encryption at rest plus encrypted transport protects against theft, copying and the backup provider without
+losing those features. The design leaves room for per-workspace end-to-end encryption later.
 
 ## 10. Built to grow (code structure only, invisible to the user)
 
 1. **Workspaces and roles from day one.** One workspace, one user (owner) today. Adding a teammate later
    is adding rows.
 2. **Database behind one layer** (`db/`): SQLite now, Postgres later by swapping the layer.
-3. **File storage behind one layer** (`storage/`): folder now, S3 / Supabase Storage later.
+3. **Blob storage behind one layer** (`storage/`): local chunk store now, S3 / GCS later (same chunk IDs).
 4. **Permissions in one place** (`auth/can.ts`). No route checks access by itself.
 5. **Sync behind one layer**, so live editing can later move to its own servers (all editors of one page
    on one server, chosen by page ID).
@@ -202,31 +264,30 @@ secure link with their own key. Search uses the database index, so the AI gets o
 | Area | How it stays fast |
 |---|---|
 | Opening pages | from the device's copy, synced in the background |
-| Sidebar with thousands of pages | load folders when opened, draw only rows on screen |
-| Search | SQLite word index (FTS5) |
-| Images | small preview made on upload, full size only when opened, load as you scroll |
+| Sidebar with thousands of items | load folders when opened, draw only rows on screen |
+| Search | SQLite word index (FTS5) over titles and derived markdown |
+| Files | chunk reads stream as they decrypt; range requests read only needed chunks; a small cache of recently used decrypted chunks in memory |
+| Images | thumbnails made on upload, full size only when opened, load as you scroll |
 | PDFs | draw only pages near the screen (**today every page is drawn at once — fix needed**) |
-| Heavy work | runs in the background (web workers), so typing never stutters |
+| Heavy work | background jobs on the server, web workers in the browser, so typing never stutters |
 
-Checked with a test copy of 100,000 notes and 10,000 files. Any action over 100 ms fails the test.
+Checked with a test copy of 100,000 items and 10,000 files (50 GB). Any user action over 100 ms at the 95th
+percentile fails the test.
 
-## 13. Backup, restore, moving PCs
+## 13. Backup, restore, moving machines
 
-- **Nightly:** `notes.db` copied safely while running (SQLite backup), plus files added since the last run,
-  locked and uploaded to Google Drive. 7 local copies kept in `backups\`.
-- **Recovery key:**
-  - Made at first setup and shown once. The user must save it (download, print, or copy to a password
-    manager) and type back its last characters before continuing.
-  - On the PC it is kept in the system key store (Windows Credential Manager, macOS Keychain, Linux Secret
-    Service), never in a plain file in the folder.
-  - Can be shown again from a trusted device after Face ID, and replaced (old backups are then re-locked).
-  - If the key and every device are lost, backups cannot be opened. That is the cost of Google not being
-    able to read them, and the setup screen says so plainly.
+- **Nightly, incremental:** a consistent copy of `notes.db` (SQLite backup API) plus only the **new blob
+  chunks** since the last run are uploaded to Google Drive. Both are already encrypted, so nothing is
+  re-locked. 7 daily and 4 weekly database copies are kept; chunks are kept while any kept copy uses them.
+- **Local copies:** the same in `backups\` (last 7).
 - **Restore:** first-start screen offers "Restore from backup", asks for the recovery key. At most one day
   is lost.
-- **Moving PCs:** copy the folder (then enter the recovery key once, since the key store doesn't travel),
-  or restore from Drive. Logins and passkeys live in `notes.db`, so every device keeps working. Turn the old
-  PC's copy off so two don't run at once.
+- **Recovery tool:** `tommyattic recover --key "<24 words>" --out <folder>` reads a data folder or backup
+  without the app's server running and writes every page as markdown and every file under its real name.
+  This is the rescue path if the app won't start.
+- **Moving machines:** copy the folder and enter the recovery key once, or restore from Drive. Logins and
+  passkeys live in the database, so every device keeps working. Stop the old machine's copy so two don't run
+  at once.
 
 ## 14. Moving off Supabase
 
@@ -247,19 +308,24 @@ The Vercel site stays up until Tommy has used the self-host version and is happy
 
 ## 16. Build order
 
-1. Test setup and pull-request flow.
-2. Data layer: schema with workspaces / users / roles, upgrade scripts, file storage layer.
-3. Login and devices (passkeys, sessions, Devices page, setup code).
-4. App switched from Supabase to the local server (pages, files, databases, public pages).
-5. Live sync and the trusted-device copy of all pages.
-6. Search index, PDF page-by-page drawing, image previews.
-7. Backups, restore, the Supabase move tool.
-8. Packaging: `.exe`, `.deb`, Docker image, Cloudflare Tunnel setup.
-9. MCP endpoint.
-10. Load test at 100,000 notes, then switch over.
+1. Tests in the repo, CI on every pull request, branch-and-review flow.
+2. Data layer: items, page content, links, workspaces / users / roles, upgrade scripts.
+3. Blob store: chunking, encryption, keys and recovery key, garbage collector, scrubber.
+4. Login and devices (passkeys, sessions, Devices page, setup code).
+5. App switched from Supabase to the local server (pages, files, databases, public pages).
+6. Live sync and the trusted-device copy of all pages.
+7. Search index, PDF page-by-page drawing, thumbnails.
+8. Backups, restore, recovery tool, the Supabase move tool.
+9. Packaging: Windows / macOS / Linux apps, Docker image, Cloudflare Tunnel setup.
+10. MCP endpoint.
+11. Load test at 100,000 items, then switch over.
 
 ## 17. Decisions
 
-1. Platforms: Windows, macOS and Linux from the first release.
-2. Readable copy: off by default; export always available.
-3. Backup key: shown once at setup with a save-and-confirm step, kept in the system key store.
+1. Platforms: Windows, macOS and Linux from the first release; Docker image from the same code.
+2. Data model: everything is an item; page content as Yjs snapshots plus edits; files in a chunked,
+   content-addressed, encrypted blob store; names only in the database.
+3. Encryption at rest for the database and every blob chunk; master key in the system key store; 24-word
+   recovery key shown once at setup with a save-and-confirm step.
+4. Files and notes are managed only in the app. Getting data out: download, export, or the recovery tool.
+5. Readable copy: off by default, with an unencrypted-copy warning when turned on.
