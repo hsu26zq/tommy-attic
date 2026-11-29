@@ -37,7 +37,7 @@ export default function BlockSelect({ editor }: { editor: Editor }) {
         `.bn-block-outer[data-id="${CSS.escape(id)}"] > .bn-block${after}, .bn-block-column-list[data-id="${CSS.escape(id)}"] > .bn-block-column > .bn-block-outer > .bn-block${after}`; // a columns row: every block in every column gets its own box
       style.textContent = ids.length
         ? `${ids.map((id) => sel(id)).join(",")} { position: relative; isolation: isolate; }
-${ids.map((id) => sel(id, "::before")).join(",")} { content: ""; position: absolute; inset: 2px -4px; border-radius: 5px; background: rgba(240,90,90,0.12); z-index: -1; pointer-events: none; }`
+${ids.map((id) => sel(id, "::before")).join(",")} { content: ""; position: absolute; inset: 2px -4px; border-radius: 5px; background: rgba(0,0,0,0.06); z-index: -1; pointer-events: none; }`
         : "";
       document.body.classList.toggle("blocks-selected", ids.length > 0);
     }
