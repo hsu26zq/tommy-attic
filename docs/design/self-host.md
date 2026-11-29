@@ -1,6 +1,6 @@
 # Design: Tommy Attic self-host
 
-Status: draft for review · Author: Claude, for Tommy · Date: 2026-11-29
+Status: approved decisions included, ready to build · Author: Claude, for Tommy · Date: 2026-11-29
 
 ## 1. What this is
 
@@ -55,13 +55,14 @@ Tommy Attic\
     01HZX3…\report.pdf
     01HZX4…\image.png
   backups\                local nightly copies (last 7 kept)
-  settings.json           port, backup choices, the secure-link key
+  settings.json           port, backup choices, the secure-link key (no secrets about backups)
   logs\                   error logs (last 14 days)
 ```
 
 - **Portable:** the program finds its data next to itself. Move the folder and everything moves.
 - **The only thing that doesn't travel** is "start with Windows". The app asks once on each PC.
-- **Linux** gets the same layout as a `.deb`; Docker is an extra option for servers and NAS boxes.
+- **Platforms:** Windows (`.exe`), macOS (`.app` / `.dmg`) and Linux (`.deb`) from day one, all built and
+  tested from the same code on every release. Docker is an extra option for servers and NAS boxes.
 
 ## 6. How data is stored
 
@@ -108,10 +109,14 @@ other apps), `migrations`.
   checks every record against the folder and lists anything missing or changed. Nothing fails silently.
 - Videos stream (range requests), so playback starts at once and skipping works.
 
-### 6.4 Readable copy (optional, off by default)
+### 6.4 Readable copy and export
 
-When turned on, every page is also written as `Readable\<page path>.md`, updated a few seconds after each
-edit. Read-only. Deleting it loses nothing.
+- **Export (always available):** one button writes every page as markdown, plus its files, into a folder
+  or a `.zip` the user picks. This is the way to get notes out of the app.
+- **Readable copy (setting, off by default):** when turned on, every page is also kept as
+  `Readable\<page path>.md`, updated a few seconds after each edit. Read-only; edits there are not loaded
+  back. Off by default to keep one clear source of truth and avoid "I edited the .md, why didn't it
+  change?".
 
 ### 6.5 Upgrades
 
@@ -166,7 +171,7 @@ can get it.
 | Someone listening between phone and PC | Cloudflare Tunnel (HTTPS) |
 | PC stolen | BitLocker on the disk (set up by Tommy) |
 | Phone stolen | iPhone passcode locks the stored copy, plus remove it from the Devices page |
-| Google reading backups | backups locked (encrypted) before upload, key kept in the folder and printed once for Tommy to store |
+| Google reading backups | backups locked (encrypted) before upload with a recovery key (see §13) |
 | Someone at a borrowed computer | nothing stored, idle logout, Devices page hidden |
 | A leaked AI key | each key is separate, read-only by default, can be turned off, all edits go to page history |
 
@@ -209,9 +214,19 @@ Checked with a test copy of 100,000 notes and 10,000 files. Any action over 100 
 
 - **Nightly:** `notes.db` copied safely while running (SQLite backup), plus files added since the last run,
   locked and uploaded to Google Drive. 7 local copies kept in `backups\`.
-- **Restore:** first-start screen offers "Restore from backup". At most one day is lost.
-- **Moving PCs:** copy the folder, or restore from Drive. Logins and passkeys live in `notes.db`, so every
-  device keeps working. Turn the old PC's copy off so two don't run at once.
+- **Recovery key:**
+  - Made at first setup and shown once. The user must save it (download, print, or copy to a password
+    manager) and type back its last characters before continuing.
+  - On the PC it is kept in the system key store (Windows Credential Manager, macOS Keychain, Linux Secret
+    Service), never in a plain file in the folder.
+  - Can be shown again from a trusted device after Face ID, and replaced (old backups are then re-locked).
+  - If the key and every device are lost, backups cannot be opened. That is the cost of Google not being
+    able to read them, and the setup screen says so plainly.
+- **Restore:** first-start screen offers "Restore from backup", asks for the recovery key. At most one day
+  is lost.
+- **Moving PCs:** copy the folder (then enter the recovery key once, since the key store doesn't travel),
+  or restore from Drive. Logins and passkeys live in `notes.db`, so every device keeps working. Turn the old
+  PC's copy off so two don't run at once.
 
 ## 14. Moving off Supabase
 
@@ -243,8 +258,8 @@ The Vercel site stays up until Tommy has used the self-host version and is happy
 9. MCP endpoint.
 10. Load test at 100,000 notes, then switch over.
 
-## 17. Open questions for Tommy
+## 17. Decisions
 
-1. Windows only, or Linux too, for the first release?
-2. Readable markdown copy: on or off by default?
-3. Where to store the backup key: printed once, or also in a password manager?
+1. Platforms: Windows, macOS and Linux from the first release.
+2. Readable copy: off by default; export always available.
+3. Backup key: shown once at setup with a save-and-confirm step, kept in the system key store.
