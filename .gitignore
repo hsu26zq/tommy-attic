@@ -14,3 +14,6 @@ frontend/public/pdf.worker.min.mjs
 test-results/
 playwright-report/
 dist/
+backend/blobs/
+backend/data/
+backend/backups/
