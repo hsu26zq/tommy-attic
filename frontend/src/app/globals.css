@@ -974,3 +974,4 @@ html[data-theme="dark"] .bn-block-content.ProseMirror-selectednode > :after, htm
 button:focus, button:focus-visible, a:focus, a:focus-visible, [role="button"]:focus-visible { outline: none !important; box-shadow: none; }
 /* page counter sits higher */
 .pdf-pageno { bottom: 28px !important; }
+.pdf-tools .pdf-zoom-pct { min-width: 44px; font-variant-numeric: tabular-nums; }

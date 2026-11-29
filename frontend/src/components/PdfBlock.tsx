@@ -167,7 +167,7 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
           {!collapsed && (
             <>
               <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} title="Zoom out">−</button>
-              <span>{Math.round(zoom * 100)}%</span>
+              <button className="pdf-zoom-pct" onClick={() => setZoom(1)} title="Back to 100%">{Math.round(zoom * 100)}%</button>
               <button onClick={() => setZoom((z) => Math.min(3, z + 0.25))} title="Zoom in">+</button>
             </>
           )}
