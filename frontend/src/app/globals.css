@@ -853,17 +853,19 @@ textarea.page-title { resize: none; overflow: hidden; white-space: pre-wrap; wor
 @media print { .main::before, .main::after { display: none; } }
 
 /* ---------- lamp: shows near the top, click for dark mode ---------- */
-.lamp-zone { position: fixed; top: 0; left: var(--side-w); right: 0; height: 70px; z-index: 60; display: flex; justify-content: center; pointer-events: none; transition: left 0.22s ease; }
-.app.side-hidden .lamp-zone { left: 0; }
-.lamp { pointer-events: auto; border: 0; background: none; padding: 0 8px; cursor: pointer; color: #3a3a3c; opacity: 0; transform-origin: 50% 0; transition: opacity 0.2s ease; }
-.lamp-zone:hover .lamp, .lamp:focus-visible { opacity: 1; }
-.lamp-zone { pointer-events: auto; }
-.lamp-bulb { fill: #fff3c4; transition: fill 0.25s ease; }
-.lamp-glow { fill: #ffd86b; opacity: 0.35; transition: opacity 0.3s ease; filter: blur(4px); }
+/* only a small area in the middle of the top, so the top bar's buttons stay clickable */
+.lamp-zone { position: fixed; top: 0; left: calc(var(--side-w) + (100vw - var(--side-w)) / 2 - 70px); width: 140px; height: 64px; z-index: 60; display: flex; justify-content: center; transition: left 0.22s ease; }
+.app.side-hidden .lamp-zone { left: calc(50vw - 70px); }
+.lamp { position: relative; border: 0; background: none; padding: 0 10px; height: 40px; cursor: pointer; color: #3a3a3c; opacity: 0; transition: opacity 0.2s ease; }
+.lamp-zone:hover .lamp, .lamp:focus-visible, .lamp.touched:hover { opacity: 1; }
+.lamp svg { display: block; position: relative; z-index: 1; }
+.lamp-bulb { fill: #fff2b8; transition: fill 0.35s ease; }
 .lamp.off .lamp-bulb { fill: #6e6e73; }
-.lamp.off .lamp-glow { opacity: 0; }
-.lamp-zone:has(.lamp.swing) .lamp { opacity: 1; }
+.lamp-beam { position: absolute; left: 50%; top: 30px; width: 320px; height: 220px; transform: translateX(-50%); pointer-events: none; clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, rgba(255, 220, 120, 0.42), rgba(255, 220, 120, 0)); opacity: 1; transition: opacity 0.5s ease; }
+.lamp.off .lamp-beam { opacity: 0; transition-duration: 0.4s; }
+html[data-theme="dark"] .lamp { color: #d1d1d6; }
 @media print { .lamp-zone { display: none; } }
+@media (max-width: 760px) { .lamp-zone { display: none; } }
 
 /* ---------- dark mode (menus stay black in both) ---------- */
 html[data-theme="dark"] { color-scheme: dark; --sel: rgba(255, 255, 255, 0.1); --bg: #000000; --side: #0a0a0a; --surface: #111112; --sunken: #161617; --text: #e8e6e3; --muted: #a1a1a6; --faint: #6e6e73; --line: #262628; --hover: rgba(255, 255, 255, 0.07); --active: rgba(255, 255, 255, 0.1); --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 28px rgba(0, 0, 0, 0.5); }
