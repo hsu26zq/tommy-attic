@@ -160,8 +160,19 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
   return (
     <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
       <div className="pdf-tools">
-        {/* left: only shown while loading, on error, or when minimised */}
-        <span className="pdf-label">{collapsed ? "PDF" : !pdf ? error || "Loading PDF…" : ""}</span>
+        {/* left: one minimise / expand button (flat line when open, square when minimised) */}
+        <span className="pdf-left">
+            {onToggle && (
+            <button className="pdf-icon" onClick={onToggle} title={collapsed ? "Expand" : "Minimise"}>
+              {collapsed ? (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="8" height="8" rx="0.5" /></svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 7.5h8" /></svg>
+              )}
+            </button>
+          )}
+          <span className="pdf-label">{collapsed ? "PDF" : !pdf ? error || "Loading PDF…" : ""}</span>
+        </span>
         {/* middle: zoom */}
         <span className="pdf-zoom">
           {!collapsed && (
@@ -172,17 +183,8 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
             </>
           )}
         </span>
-        {/* right: one minimise / expand button (flat line when open, square when minimised), then Open */}
+        {/* right: open in the browser */}
         <span className="pdf-win">
-          {onToggle && (
-            <button className="pdf-icon" onClick={onToggle} title={collapsed ? "Expand" : "Minimise"}>
-              {collapsed ? (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><rect x="3" y="3" width="8" height="8" rx="0.5" /></svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 7.5h8" /></svg>
-              )}
-            </button>
-          )}
           {src && (
             <a href={src} target="_blank" rel="noreferrer" onClick={openPdf(src)} title="Open in the browser">
               Open ↗

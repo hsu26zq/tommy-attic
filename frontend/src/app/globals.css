@@ -975,3 +975,4 @@ button:focus, button:focus-visible, a:focus, a:focus-visible, [role="button"]:fo
 /* page counter sits higher */
 .pdf-pageno { bottom: 28px !important; }
 .pdf-tools .pdf-zoom-pct { min-width: 44px; font-variant-numeric: tabular-nums; }
+.pdf-tools .pdf-left { display: inline-flex; align-items: center; gap: 4px; justify-self: start; }
