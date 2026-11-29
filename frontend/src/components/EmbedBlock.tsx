@@ -1,5 +1,4 @@
 "use client";
-import ResizeSides from "./ResizeSides";
 import { useRef } from "react";
 import { useEffect, useState } from "react";
 import { createReactBlockSpec } from "@blocknote/react";
@@ -55,9 +54,8 @@ function LinkCard({ url }: { url: string }) {
 function EmbedView({ block, editor, url }: { block: any; editor: any; url: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const video = videoUrl(url);
-  const w = block.props.width as number;
   return (
-    <div ref={holder} className="embed sizable" contentEditable={false} style={w ? { width: w } : undefined}>
+    <div ref={holder} className="embed sizable" contentEditable={false}>
       {video ? (
         <div className="embed-video">
           <iframe src={video} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen title="Video" />
@@ -65,7 +63,6 @@ function EmbedView({ block, editor, url }: { block: any; editor: any; url: strin
       ) : (
         <LinkCard url={url} />
       )}
-      {video && <ResizeSides editor={editor} block={block} holder={holder} />}
     </div>
   );
 }

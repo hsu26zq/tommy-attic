@@ -1,4 +1,5 @@
 "use client";
+import BlockWidth, { type Widths } from "./BlockWidth";
 import { PageGlyph } from "./workspace/icons";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Note } from "@/lib/api";
@@ -180,6 +181,12 @@ export default function NoteEditor({
         <EditorBoundary key={note.id}>
           <EditorClient noteId={note.id} initialContent={note.content} initialYdoc={note.ydoc} onChange={onEdit} onReady={onReady} />
         </EditorBoundary>
+        <BlockWidth
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          widths={((note.properties as any)?.__widths as Widths) ?? {}}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          onSave={(w) => change({ properties: { ...((note.properties as any) ?? {}), __widths: w } })}
+        />
         {after?.(ctx)}
       </div>
     </>

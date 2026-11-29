@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createReactBlockSpec, FileBlockWrapper } from "@blocknote/react";
 import { resolveFileUrl } from "@/lib/files";
-import ResizeSides from "./ResizeSides";
 
 // PDF block: reads the PDF right inside the note, using PDF.js (Mozilla's free PDF reader).
 // Works the same on computers, iPhone and iPad. Drag a PDF into a note to create one.
@@ -141,8 +140,7 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
   }, []);
 
   return (
-    <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()} style={block?.props?.width ? { width: block.props.width } : undefined}>
-      {editor && block && !collapsed && <ResizeSides editor={editor} block={block} holder={holder} />}
+    <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
       <div className="pdf-tools">
         <span className="pdf-label">{collapsed ? "PDF" : pdf ? `${pdf.numPages} page${pdf.numPages === 1 ? "" : "s"}` : error || "Loading PDF…"}</span>
         <span style={{ flex: 1 }} />
