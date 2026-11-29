@@ -45,6 +45,7 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
         const isRow = block.classList.contains("bn-block-column-list");
         const content = isRow ? block : (block.querySelector(CONTENT) as HTMLElement | null);
         if (!content || (!isRow && !TYPES.includes(content.dataset.contentType || ""))) continue;
+        if (!isRow && content.querySelector(".pdf-desk")) continue; // a minimised PDF is just an icon: nothing to widen
         const r = content.getBoundingClientRect();
         if (e.clientY >= r.top && e.clientY <= r.bottom && e.clientX >= r.left - 40 && e.clientX <= r.right + 40) {
           setHover((h) => (h && h.id === block.dataset.id && h.rect.width === r.width && h.rect.top === r.top ? h : { id: block.dataset.id!, rect: r }));
@@ -55,10 +56,13 @@ export default function BlockWidth({ widths, onSave }: { widths: Widths; onSave:
     };
     const hide = () => !drag.current && setHover(null);
     window.addEventListener("pointermove", find);
+    // a click can change a block's size (e.g. minimising a PDF): drop the handles until the pointer moves again
+    window.addEventListener("click", hide, true);
 
     window.addEventListener("scroll", hide, true);
     return () => {
       window.removeEventListener("pointermove", find);
+      window.removeEventListener("click", hide, true);
       window.removeEventListener("scroll", hide, true);
     };
   }, []);

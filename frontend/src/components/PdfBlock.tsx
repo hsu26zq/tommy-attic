@@ -92,7 +92,7 @@ const openPdf = (src: string) => (e: React.MouseEvent) => {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: string; height: number; collapsed: boolean; onToggle?: () => void; editor?: any; block?: any }) {
+function PdfViewer({ url, name, height, collapsed, onToggle, editor, block }: { url: string; name?: string; height: number; collapsed: boolean; onToggle?: () => void; editor?: any; block?: any }) {
   const [src, setSrc] = useState<string | null>(null);
   const [pdf, setPdf] = useState<PdfDoc | null>(null);
   const [error, setError] = useState("");
@@ -117,7 +117,7 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
     on();
     el.addEventListener("scroll", on, { passive: true });
     return () => el.removeEventListener("scroll", on);
-  }, [pdf]);
+  }, [pdf, collapsed]);
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +158,36 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
     const ro = new ResizeObserver(() => setWidth(el.clientWidth - 24));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [collapsed]);
+
+  // minimised: a file icon with its name under it, like a file on the desktop; tap it to open the PDF back up
+  if (collapsed) {
+    const label = (name || decodeURIComponent((url.split("?")[0].split("/").pop() || "").replace(/^\d+-/, "")) || "Untitled.pdf").trim();
+    const open = () => {
+      if (onToggle) onToggle();
+      else if (src) window.open(src, "_blank");
+    };
+    return (
+      <div ref={holder} className="pdf-desk" contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
+        <button
+          className="pdf-desk-icon"
+          title={onToggle ? "Open the PDF" : "Open in the browser"}
+          onPointerDown={(e) => { if (e.pointerType !== "mouse") { e.preventDefault(); e.stopPropagation(); } }}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}
+          onClick={open}
+        >
+          <svg width="44" height="54" viewBox="0 0 44 54" aria-hidden="true">
+            <path d="M3 1.5h27l12.5 12.5v37a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 51V3A1.5 1.5 0 0 1 3 1.5z" className="pdf-desk-paper" />
+            <path d="M30 1.5V12.5a1.5 1.5 0 0 0 1.5 1.5H42.5" className="pdf-desk-fold" />
+            <rect x="0" y="30" width="27" height="13" rx="2" fill="#d93025" />
+            <text x="13.5" y="39.8" textAnchor="middle" fontSize="9" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">PDF</text>
+          </svg>
+          <span className="pdf-desk-name">{label}</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
@@ -241,6 +270,7 @@ export const PdfBlock = createReactBlockSpec(
             editor={props.editor}
             block={props.block}
             url={props.block.props.url}
+            name={props.block.props.name}
             height={props.block.props.height}
             collapsed={props.block.props.collapsed}
             onToggle={
