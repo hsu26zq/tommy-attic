@@ -1,4 +1,5 @@
 "use client";
+import { PageGlyph } from "./workspace/icons";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, type Note } from "@/lib/api";
 import { notesChanged } from "@/lib/notesEvents";
@@ -154,9 +155,12 @@ export default function NoteEditor({
       {save === "error" && <div className="save-error">Couldn&apos;t save. Retrying…</div>}
       <div className="page">
         {/* the icon is picked automatically from what the page is about */}
-        <div className="page-icon-row">{note.icon && <span className="page-icon">{note.icon}</span>}</div>
-        <input
+        <div className="page-icon-row"><span className={`page-icon ${note.icon ? "" : "page-icon-empty"}`}>{note.icon || <PageGlyph />}</span></div>
+        <textarea
           className="page-title"
+          rows={1}
+          ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; } }}
+          onInput={(e) => { const el = e.currentTarget; el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }}
           value={note.title === "Untitled" ? "" : note.title}
           placeholder="Untitled"
           onChange={(e) => change({ title: e.target.value || "Untitled" })}

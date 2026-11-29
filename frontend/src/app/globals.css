@@ -834,3 +834,12 @@ input:focus { border-color: var(--muted); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.
 .lane.over, .cal-day.over { background: rgba(52, 199, 89, 0.08); }
 /* no resize line while cells are selected */
 .ProseMirror:has(.selectedCell) .column-resize-handle { display: none !important; }
+
+/* empty page: the gray outline above the title */
+.page-icon-empty { color: var(--faint); display: inline-flex; }
+.page-icon-empty svg { width: 0.85em; height: 0.85em; stroke-width: 1.2; }
+/* the serif font for all writing in pages */
+.page .bn-editor, .page .bn-editor .bn-inline-content, .page-title, .bn-container { font-family: var(--serif) !important; --bn-font-family: var(--serif); }
+.bn-block-content[data-content-type="codeBlock"], .bn-block-content[data-content-type="codeBlock"] * { font-family: var(--mono) !important; }
+textarea.page-title { resize: none; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+.page-icon-empty svg { stroke-width: 0.7; }
