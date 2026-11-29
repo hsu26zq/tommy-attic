@@ -247,6 +247,20 @@ function LiveEditor({ noteId, onChange, onReady, doc, provider }: Props & { doc:
     });
   }, [editor, onReady]);
 
+  // iPhone Safari plays a video fullscreen unless it is marked to play inside the page
+  useEffect(() => {
+    const mark = () =>
+      document.querySelectorAll<HTMLVideoElement>(".bn-editor video:not([playsinline])").forEach((v) => {
+        v.setAttribute("playsinline", "");
+        v.setAttribute("webkit-playsinline", "");
+        v.playsInline = true;
+      });
+    mark();
+    const mo = new MutationObserver(mark);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+
   // When the last real block is dragged out of a column, the column is removed (and a row left with one column
   // turns back into normal blocks). Clearing text inside a column, or adding a new empty column, keeps it.
   useEffect(() => {

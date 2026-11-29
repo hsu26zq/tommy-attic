@@ -3,17 +3,27 @@ import { supabase } from "./supabase";
 
 // Calls the backend (Render) through this site's /api path, with the login token attached.
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  const call = (t?: string) =>
+    fetch(`/api${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(t ? { Authorization: `Bearer ${t}` } : {}),
+        ...(init.headers ?? {}),
+      },
+    });
   const { data } = await supabase().auth.getSession();
-  const token = data.session?.access_token;
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init.headers ?? {}),
-    },
-  });
+  let token = data.session?.access_token;
+  let res = await call(token);
+  // A phone coming back to the tab can send an old login token once: refresh it and try again before giving up
+  if (res.status === 401 && token) {
+    const { data: fresh } = await supabase().auth.refreshSession().catch(() => ({ data: { session: null } }));
+    if (fresh.session?.access_token) {
+      token = fresh.session.access_token;
+      res = await call(token);
+    }
+  }
   if (res.status === 204) return undefined as T;
   // The login was ended elsewhere (signed out everywhere, or it expired): go back to the login screen
   // (at most once every 15 seconds, so a stubborn login can never bounce back and forth)

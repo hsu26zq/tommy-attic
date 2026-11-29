@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { isTrustedHere } from "@/lib/supabase";
 import { api, type NoteSummary } from "@/lib/api";
@@ -21,6 +21,7 @@ export const useWorkspace = () => useContext(WorkspaceCtx);
 
 export default function Workspace({ children }: { children: ReactNode }) {
   const { session, ready } = useSession();
+  const shown = useRef(false);
   const router = useRouter();
   const [notes, setNotes] = useState<NoteSummary[] | null>(null);
   const [error, setError] = useState("");
@@ -98,7 +99,9 @@ export default function Workspace({ children }: { children: ReactNode }) {
   // one stable value, so pages and links only redraw when something they use changes
   const ctxValue = useMemo(() => ({ notes, openSidebar: () => { drawerOpen(); setSideOpen(true); }, hidden, setHidden }), [notes, hidden, setHidden]);
 
-  if (!ready || !session) return null;
+  // once the page is showing, keep it on screen while the login refreshes (no blank flash that looks like a reload)
+  if (session) shown.current = true;
+  if (!ready || (!session && !shown.current)) return null;
 
   return (
     <WorkspaceCtx.Provider value={ctxValue}>

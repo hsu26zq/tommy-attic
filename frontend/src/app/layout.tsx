@@ -21,7 +21,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* pick light or dark before the page draws, so it never flashes */}
-        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("ta_theme")==="dark"?"dark":"light"}catch(e){}` }} />
+        <meta name="theme-color" content="#fdfcfa" />
+        <script dangerouslySetInnerHTML={{ __html: `try{var d=localStorage.getItem("ta_theme")==="dark";document.documentElement.dataset.theme=d?"dark":"light";document.querySelector('meta[name="theme-color"]').setAttribute("content",d?"#000000":"#fdfcfa")}catch(e){}` }} />
       </head>
       <body>
         <main>{children}</main>

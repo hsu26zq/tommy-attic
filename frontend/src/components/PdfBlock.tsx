@@ -73,7 +73,10 @@ function PdfPage({ pdf, n, width, zoom }: { pdf: PdfDoc; n: number; width: numbe
 }
 
 // "Open" shows the PDF in a new tab, even when the file isn't labelled as a PDF (which would make the browser download it)
+const isIOS = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 const openPdf = (src: string) => (e: React.MouseEvent) => {
+  // iPhone / iPad Safari shows a blank tab for the download-then-open way: let the link open the file itself
+  if (isIOS()) return;
   e.preventDefault();
   const win = window.open("", "_blank");
   fetch(src)
@@ -159,7 +162,8 @@ function PdfViewer({ url, height, collapsed, onToggle, editor, block }: { url: s
 
   return (
     <div ref={holder} className={`pdf-viewer sizable ${collapsed ? "pdf-collapsed" : ""}`} contentEditable={false} onMouseDown={(e) => e.stopPropagation()}>
-      <div className="pdf-tools">
+      {/* touch: stop the first tap from just selecting the block, so every button works on the first tap */}
+      <div className="pdf-tools" onPointerDown={(e) => { if (e.pointerType !== "mouse") { e.preventDefault(); e.stopPropagation(); } }} onTouchStart={(e) => e.stopPropagation()}>
         {/* left: one minimise / expand button (flat line when open, square when minimised) */}
         <span className="pdf-left">
             {onToggle && (

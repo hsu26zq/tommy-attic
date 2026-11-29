@@ -6,9 +6,21 @@ import { lampClick } from "@/lib/sounds";
 // a click switches dark mode on or off (lamp on = light, lamp off = dark), and its beam fades on or off.
 const KEY = "ta_theme";
 
+// Safari colours its address bar and bottom bar from this tag; change it together with the page so the bars switch at once
+function setTheme(dark: boolean) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  let m = document.querySelector('meta[name="theme-color"]');
+  if (!m) {
+    m = document.createElement("meta");
+    m.setAttribute("name", "theme-color");
+    document.head.appendChild(m);
+  }
+  m.setAttribute("content", dark ? "#000000" : "#fdfcfa");
+}
+
 export function applySavedTheme() {
   try {
-    document.documentElement.dataset.theme = localStorage.getItem(KEY) === "dark" ? "dark" : "light";
+    setTheme(localStorage.getItem(KEY) === "dark");
   } catch {}
 }
 
@@ -27,7 +39,7 @@ export default function Lamp() {
     lampClick();
     setDark(next);
     setSwing((s) => s + 1);
-    document.documentElement.dataset.theme = next ? "dark" : "light";
+    setTheme(next);
     try {
       localStorage.setItem(KEY, next ? "dark" : "light");
     } catch {}
