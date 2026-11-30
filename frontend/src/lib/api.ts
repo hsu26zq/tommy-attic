@@ -2,7 +2,9 @@
 import { supabase } from "./supabase";
 
 // Calls the backend (Render) through this site's /api path, with the login token attached.
-export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+// onResponse: look at the reply's headers (e.g. whether a page list is only the changes)
+export async function api<T = unknown>(path: string, opts: RequestInit & { onResponse?: (r: Response) => void } = {}): Promise<T> {
+  const { onResponse, ...init } = opts;
   const call = (t?: string) =>
     fetch(`/api${path}`, {
       ...init,
@@ -24,6 +26,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
       res = await call(token);
     }
   }
+  onResponse?.(res);
   if (res.status === 204) return undefined as T;
   // The login was ended elsewhere (signed out everywhere, or it expired): go back to the login screen
   // (at most once every 15 seconds, so a stubborn login can never bounce back and forth)

@@ -76,12 +76,51 @@ export default function Workspace({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
 
+  const listedAt = useRef<string | null>(null);
+  const listRef = useRef<NoteSummary[] | null>(null);
   const load = useCallback(async () => {
     try {
-      const list = await api<NoteSummary[]>("/notes");
+      const store = isTrustedHere() ? localStorage : sessionStorage;
+      listedAt.current ??= store.getItem(`${LIST_KEY}:at`);
+      listRef.current ??= (() => {
+        try {
+          return JSON.parse(store.getItem(LIST_KEY) ?? "null");
+        } catch {
+          return null;
+        }
+      })();
+      // with a list already here, ask only for what changed since (servers that can't, send the full list)
+      const have = listRef.current;
+      let delta = false;
+      let at: string | null = null;
+      const rows = await api<(NoteSummary & { deleted_at?: string | null; database_id?: string | null })[]>(have && listedAt.current ? `/notes?since=${encodeURIComponent(listedAt.current)}` : "/notes", {
+        onResponse: (r) => {
+          delta = r.headers.get("X-List-Delta") === "1";
+          at = r.headers.get("X-Listed-At");
+        },
+      });
+      let list: NoteSummary[];
+      if (delta && have) {
+        const byId = new Map(have.map((n) => [n.id, n]));
+        for (const r of rows) {
+          if (r.deleted_at || r.database_id) byId.delete(r.id);
+          else {
+            const { deleted_at, database_id, ...summary } = r;
+            void deleted_at;
+            void database_id;
+            byId.set(r.id, summary);
+          }
+        }
+        list = [...byId.values()].sort((a, b) => a.position - b.position);
+        if (!rows.length && list.length === have.length) list = have; // nothing changed: same list, no redraw
+      } else list = rows;
+      listRef.current = list;
+      listedAt.current = at;
       setNotes(list);
       try {
-        (isTrustedHere() ? localStorage : sessionStorage).setItem(LIST_KEY, JSON.stringify(list));
+        store.setItem(LIST_KEY, JSON.stringify(list));
+        if (at) store.setItem(`${LIST_KEY}:at`, at);
+        else store.removeItem(`${LIST_KEY}:at`);
       } catch {}
       // trusted device: keep every page available offline (quietly, in the background)
       setTimeout(() => import("@/lib/offlineCopy").then((m) => m.keepOfflineCopy(list)).catch(() => {}), 3000);

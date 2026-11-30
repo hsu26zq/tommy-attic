@@ -140,4 +140,19 @@ CREATE TABLE api_keys (
 );
 `,
   },
+  {
+    id: 4,
+    name: "speed: indexes, search index only on real text changes",
+    sql: `
+CREATE INDEX items_parent_pos ON items(parent_id, position);
+CREATE INDEX items_db_pos ON items(database_id, position);
+CREATE INDEX items_updated ON items(updated_at);
+DROP TRIGGER items_au;
+CREATE TRIGGER items_au AFTER UPDATE OF title, markdown ON items
+WHEN OLD.title IS NOT NEW.title OR OLD.markdown IS NOT NEW.markdown BEGIN
+  INSERT INTO item_search(item_search, rowid, title, markdown) VALUES ('delete', OLD.rowid, OLD.title, OLD.markdown);
+  INSERT INTO item_search(rowid, title, markdown) VALUES (NEW.rowid, NEW.title, NEW.markdown);
+END;
+`,
+  },
 ];

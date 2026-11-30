@@ -283,10 +283,10 @@ function rpc(name: string, args: Record<string, unknown>): Result {
     if (name === "set_trashed") {
       sqlite
         .prepare(
-          `WITH RECURSIVE tree(id) AS (SELECT id FROM notes WHERE id = ? UNION ALL SELECT n.id FROM notes n JOIN tree t ON n.parent_id = t.id)
-           UPDATE notes SET deleted_at = ? WHERE id IN (SELECT id FROM tree)`,
+          `WITH RECURSIVE tree(id) AS (SELECT id FROM items WHERE id = ? UNION ALL SELECT n.id FROM items n JOIN tree t ON n.parent_id = t.id)
+           UPDATE items SET deleted_at = ?, updated_at = ? WHERE id IN (SELECT id FROM tree)`,
         )
-        .run(args.root as never, (args.trashed ? now() : null) as never);
+        .run(args.root as never, (args.trashed ? now() : null) as never, now() as never);
       return { data: null, error: null };
     }
     return { data: null, error: { message: `Unknown function ${name}` } };

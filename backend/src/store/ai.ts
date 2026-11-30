@@ -37,14 +37,15 @@ export function listPages(parentId: string | null | undefined, limit = 200): Pag
 export function searchPages(query: string, limit = 20) {
   const q = query.trim();
   if (!q) return [];
-  // trigram index: words of 3+ characters; shorter queries fall back to a plain scan
+  // trigram index: words of 3+ characters (newest first, which the index can walk without sorting);
+  // shorter queries fall back to a plain scan
   const rows =
     q.length >= 3
       ? sqlite
           .prepare(
             `SELECT i.id, i.title, i.updated_at, snippet(item_search, 1, '«', '»', '…', 12) AS snippet
              FROM item_search s JOIN items i ON i.rowid = s.rowid
-             WHERE item_search MATCH ? AND i.deleted_at IS NULL AND i.type IN ('page','row') ORDER BY rank LIMIT ?`,
+             WHERE item_search MATCH ? AND i.deleted_at IS NULL AND i.type IN ('page','row') ORDER BY s.rowid DESC LIMIT ?`,
           )
           .all(`"${q.replace(/"/g, '""')}"`, limit)
       : sqlite

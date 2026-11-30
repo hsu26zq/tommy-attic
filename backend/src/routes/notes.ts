@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { sqlite } from "../local/db.js";
 import { HTTPException } from "hono/http-exception";
 import { autoIcon } from "../autoIcon.js";
 import { requireOwner, type AuthVars } from "../auth.js";
@@ -16,34 +17,55 @@ function fail(error: { message: string } | null) {
 
 // All pages (not database rows, not in the trash) — the sidebar builds the tree from parent_id
 notes.get("/", async (c) => {
-  const { data, error } = await c.var.db
-    .from("notes")
-    .select(LIST_FIELDS)
-    .is("database_id", null)
-    .is("deleted_at", null)
-    .order("position")
-    .order("created_at");
-  fail(error);
-  return c.json(data);
+  // ?since=<time>: only what changed after that (moved, renamed, new, trashed), so a device with the list
+  // doesn't download all pages again. Trashed or database pages come back with deleted_at / database_id set.
+  const since = c.req.query("since");
+  const listedAt = new Date(Date.now() - 2000).toISOString(); // small overlap: nothing slips between two loads
+  if (since && !Number.isNaN(Date.parse(since))) {
+    const rows = sqlite
+      .prepare(`SELECT ${LIST_FIELDS}, deleted_at FROM notes WHERE updated_at > ? ORDER BY updated_at`)
+      .all(since) as Record<string, unknown>[];
+    c.header("X-List-Delta", "1");
+    c.header("X-Listed-At", listedAt);
+    return c.json(rows.map(fixBools));
+  }
+  const rows = sqlite
+    .prepare(`SELECT ${LIST_FIELDS} FROM notes WHERE database_id IS NULL AND deleted_at IS NULL ORDER BY position, created_at`)
+    .all() as Record<string, unknown>[];
+  c.header("X-Listed-At", listedAt);
+  return c.json(rows.map(fixBools));
 });
+
+// SQLite keeps true/false as 1/0
+const BOOLS = ["is_public", "pinned", "wide"];
+function fixBools(r: Record<string, unknown>) {
+  for (const k of BOOLS) if (k in r) r[k] = !!r[k];
+  return r;
+}
 
 // Search titles and text
 notes.get("/search", async (c) => {
-  const q = (c.req.query("q") ?? "").replace(/[,()%*\\]/g, " ").trim().slice(0, 100);
+  const q = (c.req.query("q") ?? "").trim().slice(0, 100);
   if (!q) return c.json([]);
-  const { data, error } = await c.var.db
-    .from("notes")
-    .select("id,title,icon,markdown,database_id")
-    .is("deleted_at", null)
-    .or(`title.ilike.%${q}%,markdown.ilike.%${q}%`)
-    .order("updated_at", { ascending: false })
-    .limit(20);
-  fail(error);
+  // the word index for 3+ characters (fast at any size); a plain scan for shorter words
+  const rows = (
+    q.length >= 3
+      ? sqlite
+          .prepare(
+            `SELECT i.id, i.title, i.icon, i.markdown, i.database_id FROM item_search s JOIN items i ON i.rowid = s.rowid
+             WHERE item_search MATCH ? AND i.deleted_at IS NULL AND i.type IN ('page','row') ORDER BY s.rowid DESC LIMIT 20`,
+          )
+          .all(`"${q.replace(/"/g, '""')}"`)
+      : sqlite
+          .prepare("SELECT id, title, icon, markdown, database_id FROM notes WHERE deleted_at IS NULL AND (title LIKE ? OR markdown LIKE ?) ORDER BY updated_at DESC LIMIT 20")
+          .all(`%${q}%`, `%${q}%`)
+  ) as { id: string; title: string; icon: string | null; markdown: string; database_id: string | null }[];
   const lower = q.toLowerCase();
   return c.json(
-    (data ?? []).map((n) => {
-      const i = n.markdown.toLowerCase().indexOf(lower);
-      const snippet = i >= 0 ? n.markdown.slice(Math.max(0, i - 40), i + 80).replace(/\s+/g, " ") : "";
+    rows.map((n) => {
+      const md = n.markdown ?? "";
+      const i = md.toLowerCase().indexOf(lower);
+      const snippet = i >= 0 ? md.slice(Math.max(0, i - 40), i + 80).replace(/\s+/g, " ") : "";
       return { id: n.id, title: n.title, icon: n.icon, snippet, isRow: !!n.database_id };
     }),
   );
@@ -75,13 +97,14 @@ notes.post("/", async (c) => {
   const parent_id = typeof body.parent_id === "string" ? body.parent_id : null;
   const database_id = typeof body.database_id === "string" ? body.database_id : null;
 
-  let last = c.var.db.from("notes").select("position").order("position", { ascending: false }).limit(1);
-  last = database_id
-    ? last.eq("database_id", database_id)
-    : parent_id
-      ? last.eq("parent_id", parent_id)
-      : last.is("parent_id", null).is("database_id", null);
-  const { data: lastRow } = await last.maybeSingle();
+  // where the new page goes: after the last one beside it (uses the position indexes)
+  const lastRow = (
+    database_id
+      ? sqlite.prepare("SELECT max(position) AS position FROM items WHERE database_id = ?").get(database_id)
+      : parent_id
+        ? sqlite.prepare("SELECT max(position) AS position FROM items WHERE parent_id = ?").get(parent_id)
+        : sqlite.prepare("SELECT max(position) AS position FROM items WHERE parent_id IS NULL AND database_id IS NULL AND type IN ('page','row')").get()
+  ) as { position: number | null } | undefined;
 
   const insert: Record<string, unknown> = {
     title: typeof body.title === "string" ? body.title.slice(0, 300) : "Untitled",

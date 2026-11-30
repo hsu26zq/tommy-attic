@@ -1,5 +1,6 @@
 import { getRequestListener } from "@hono/node-server";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -48,6 +49,10 @@ async function bootApp() {
   const app = new Hono().basePath("/api");
   if (process.env.TA_LOG_REQUESTS) app.use("*", logger());
   app.get("/health", (c) => c.json({ ok: true, locked: false }));
+  // page lists can be big (100k pages ≈ 20 MB): send them gzipped
+  app.use("/notes/*", compress());
+  app.use("/notes", compress());
+  app.use("/databases/*", compress());
   app.route("/notes", routes.notes);
   app.route("/devices", routes.devices);
   app.route("/auth/qr", routes.qr);
