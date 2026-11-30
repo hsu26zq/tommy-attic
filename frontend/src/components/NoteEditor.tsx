@@ -59,7 +59,13 @@ export default function NoteEditor({
             : fresh,
         ),
       )
-      .catch((e) => !cached && setLoadError((e as Error).message));
+      .catch(async (e) => {
+        if (cached) return;
+        // offline: a trusted device has its own copy of the page
+        const off = await import("@/lib/offlineCopy").then((m) => m.offlineNote(id)).catch(() => null);
+        if (off) setNote((cur) => cur ?? off);
+        else setLoadError((e as Error).message);
+      });
   }, [id]);
 
   const flush = useCallback(async () => {
