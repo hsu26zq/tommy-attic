@@ -83,6 +83,8 @@ export default function Workspace({ children }: { children: ReactNode }) {
       try {
         (isTrustedHere() ? localStorage : sessionStorage).setItem(LIST_KEY, JSON.stringify(list));
       } catch {}
+      // trusted device: keep every page available offline (quietly, in the background)
+      setTimeout(() => import("@/lib/offlineCopy").then((m) => m.keepOfflineCopy(list)).catch(() => {}), 3000);
       setError("");
     } catch (e) {
       setError((e as { status?: number }).status === 403 ? "This account isn't the owner." : (e as Error).message);
