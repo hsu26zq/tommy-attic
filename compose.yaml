@@ -12,16 +12,9 @@ services:
     restart: unless-stopped
     ports:
       - "8787:8787" # this machine can also use http://localhost:8787
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-} # the built-in Cloudflare connector uses it
     volumes:
       - ./data:/data          # notes and files, encrypted
       - ./backups:/backups    # nightly encrypted backups (point this at a synced folder if you like)
       - ./keys:/keys          # the master key: keep it out of your backups
-
-  # Connects this PC to https://tommyattic.dpdns.org through Cloudflare. Nothing is opened on your router.
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    restart: unless-stopped
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?put TUNNEL_TOKEN=... in .env}
-    depends_on: [tommy-attic]

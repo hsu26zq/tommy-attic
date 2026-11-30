@@ -20,6 +20,8 @@ RUN cd backend && npx esbuild src/index.ts --bundle --platform=node --target=nod
 FROM node:22-bookworm-slim
 WORKDIR /app
 COPY --from=build /app /app
+# Cloudflare tunnel built in: set TUNNEL_TOKEN and the site is reachable from anywhere, no router setup
+COPY --from=cloudflare/cloudflared:latest /usr/local/bin/cloudflared /usr/local/bin/cloudflared
 RUN mkdir -p /data /backups /keys /config && chown -R node:node /data /backups /keys /config
 USER node
 # Data and backups are encrypted. The key lives in /keys (keep that volume separate from backups),

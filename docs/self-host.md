@@ -2,6 +2,15 @@
 
 One Docker setup on your own computer, NAS or server. Your notes and files are stored encrypted in folders you own.
 
+## Easiest: Docker Desktop's Run button
+
+Images → `toy26zq/tommy-attic:edge` → Run → Optional settings:
+- Host port `8787`
+- Volumes: `C:\tommy-attic\data` → `/data`, `C:\tommy-attic\backups` → `/backups`, `C:\tommy-attic\keys` → `/keys`
+- Environment variable `TUNNEL_TOKEN` = your Cloudflare tunnel token
+
+Then open <https://tommyattic.dpdns.org>. Next time, just press ▶ on the container.
+
 ## Start
 
 You need Docker (Docker Desktop on Windows / Mac, or Docker Engine on Linux).

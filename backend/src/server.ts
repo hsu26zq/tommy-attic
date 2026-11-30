@@ -159,6 +159,7 @@ export async function main() {
       ws.on("close", () => clearInterval(ping));
     });
   });
+  (await import("./tunnel.js")).startTunnel();
   server.listen(PORT, HOST, async () => {
     console.log(`\n  Tommy Attic is running: http://localhost:${PORT}\n  Keep this window open while you use it.\n`);
     let target = `http://localhost:${PORT}/edit`;
