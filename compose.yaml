@@ -1,35 +1,27 @@
 # Tommy Attic, self-hosted: one command.
-#   1. (phone access) put a Tailscale auth key in .env:  TS_AUTHKEY=tskey-auth-…
-#      (tailscale.com → Settings → Keys → Generate auth key)
+#   1. put your Cloudflare tunnel token in a file named .env next to this one:  TUNNEL_TOKEN=eyJ…
+#      (Cloudflare → Zero Trust → Networks → Tunnels → tommy-attic → the long token in the install command)
 #   2. docker compose up -d
-#   3. open https://tommy-attic.<your-tailnet>.ts.net  (or http://localhost:8787 on this machine)
+#   3. open https://tommyattic.dpdns.org  (or http://localhost:8787 on this machine)
 #      the first start prints a setup link:  docker compose logs tommy-attic
 services:
-  # Gives the app a private https address on your own Tailscale network, so Face ID works on your phone.
-  # Only your devices (signed in to your Tailscale) can reach it. Nothing is opened on your router.
-  tailscale:
-    image: tailscale/tailscale:latest
-    hostname: tommy-attic
-    restart: unless-stopped
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:-}
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_SERVE_CONFIG: /config/serve.json
-      TS_USERSPACE: "true"
-    volumes:
-      - ./tailscale:/var/lib/tailscale
-      - ./tailscale-serve.json:/config/serve.json:ro
-    ports:
-      - "8787:8787" # this machine can also use http://localhost:8787
-
   tommy-attic:
     # the private Docker Hub copy works too: toy26zq/tommy-attic:edge (run "docker login" first)
     image: ghcr.io/hsu26zq/tommy-attic:edge
     build: .
     restart: unless-stopped
-    network_mode: service:tailscale # shares the Tailscale address
-    depends_on: [tailscale]
+    ports:
+      - "8787:8787" # this machine can also use http://localhost:8787
     volumes:
       - ./data:/data          # notes and files, encrypted
       - ./backups:/backups    # nightly encrypted backups (point this at a synced folder if you like)
       - ./keys:/keys          # the master key: keep it out of your backups
+
+  # Connects this PC to https://tommyattic.dpdns.org through Cloudflare. Nothing is opened on your router.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?put TUNNEL_TOKEN=... in .env}
+    depends_on: [tommy-attic]

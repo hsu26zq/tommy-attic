@@ -6,12 +6,12 @@ One Docker setup on your own computer, NAS or server. Your notes and files are s
 
 You need Docker (Docker Desktop on Windows / Mac, or Docker Engine on Linux).
 
-1. Get the setup files: `compose.yaml` and `tailscale-serve.json` from the repository, in a folder like `TommyAttic`.
-2. For phone access, make a free Tailscale account, then **Settings → Keys → Generate auth key** and save it in a file
-   named `.env` next to `compose.yaml`:
+1. Get the setup files: `compose.yaml` from the repository, in a folder like `TommyAttic`.
+2. Copy the tunnel token from **Cloudflare → Zero Trust → Networks → Tunnels → tommy-attic** (the long text after
+   `--token` in the install command) and save it in a file named `.env` next to `compose.yaml`:
 
    ```
-   TS_AUTHKEY=tskey-auth-…
+   TUNNEL_TOKEN=eyJ…
    ```
 
 3. Run:
@@ -25,18 +25,17 @@ You need Docker (Docker Desktop on Windows / Mac, or Docker Engine on Linux).
 
 Addresses:
 - on this machine: <http://localhost:8787>
-- from your phone / other devices (with the Tailscale app, same account): `https://tommy-attic.<your-tailnet>.ts.net`
-  — only your own devices can reach it; nothing is opened on your router.
+- from anywhere (phone, any computer): <https://tommyattic.dpdns.org>
+  — through a Cloudflare tunnel; nothing is opened on your router. Your Face ID / QR login guards it.
 
 ## Folders
 
 ```
 TommyAttic/
-  compose.yaml, tailscale-serve.json, .env
+  compose.yaml, .env
   data/       notes and files, encrypted (notes.db, blobs/, keys.json)
   backups/    nightly encrypted copies
   keys/       the master key — keep it out of your backups
-  tailscale/  Tailscale's own state
 ```
 
 Nothing in `data/` or `backups/` can be read without the app and your key. Manage notes and files only in the app.
