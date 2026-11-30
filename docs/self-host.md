@@ -64,14 +64,14 @@ the app asks for your recovery key once.
 - **If the app won't start**: the recovery tool reads a data folder or a backup with only the recovery key:
 
   ```
-  docker compose run --rm tommy-attic node /app/server.cjs --recover --key "XXXX-XXXX-…" \
+  docker compose run --rm tommy-attic node /app/server.mjs --recover --key "XXXX-XXXX-…" \
     --data /backups/2026-11-29 --blobs /backups/blobs --out /data/recovered
   ```
 
 ## Moving your notes from the hosted version
 
 ```
-docker compose run --rm tommy-attic node /app/server.cjs --import-supabase \
+docker compose run --rm tommy-attic node /app/server.mjs --import-supabase \
   --url https://<project>.supabase.co --key <service role key>
 ```
 

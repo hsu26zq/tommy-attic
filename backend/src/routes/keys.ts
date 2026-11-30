@@ -22,4 +22,16 @@ keys.post("/recovery/replace", (c) => {
   return c.json({ key: replaceRecoveryKey() });
 });
 
+// AI access keys (MCP): shown once when made, revocable
+keys.get("/ai", async (c) => c.json((await import("../store/ai.js")).listKeys()));
+keys.post("/ai", async (c) => {
+  if (Date.now() - Date.parse(c.var.session.last_auth_at) > 5 * 60 * 1000) throw new HTTPException(403, { message: "Confirm with Face ID first" });
+  const { name, canWrite } = await c.req.json().catch(() => ({}));
+  return c.json((await import("../store/ai.js")).createKey(String(name ?? "AI app"), !!canWrite));
+});
+keys.delete("/ai/:id", async (c) => {
+  (await import("../store/ai.js")).revokeKey(c.req.param("id"));
+  return c.body(null, 204);
+});
+
 export default keys;

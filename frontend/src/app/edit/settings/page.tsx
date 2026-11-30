@@ -7,6 +7,7 @@ import { Topbar } from "@/components/workspace/Workspace";
 
 // Self-hosted app settings: devices, recovery key, backups, export.
 type Device = { id: string; name: string; approved: boolean; user_agent: string | null; last_seen_at: string };
+type AiKey = { id: string; name: string; can_write: number; created_at: string; last_used_at: string | null };
 type System = { dataDir: string; backupDir: string; lastBackupAt: string | null; keystore: string; version: string };
 type PasskeyApi = {
   startAuthentication: () => Promise<{ data: { options: unknown; challenge_id: string } | null; error: Error | null }>;
@@ -34,10 +35,15 @@ export default function Settings() {
   const [ok, setOk] = useState(false); // green for done, red for a problem
   const [busy, setBusy] = useState("");
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [aiKeys, setAiKeys] = useState<AiKey[]>([]);
+  const [aiName, setAiName] = useState("Claude");
+  const [aiWrite, setAiWrite] = useState(false);
+  const [aiMade, setAiMade] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api<Device[]>("/devices").then(setDevices).catch(() => setDevices([]));
     api<System>("/system").then((s) => (setSys(s), setDir(s.backupDir))).catch(() => {});
+    api<AiKey[]>("/keys/ai").then(setAiKeys).catch(() => setAiKeys([]));
   }, []);
   useEffect(load, [load]);
 
@@ -115,6 +121,39 @@ export default function Settings() {
             {busy === "backup" ? "Backing up…" : "Back up now"}
           </button>
         </div>
+
+        <h2>AI access</h2>
+        <p className="muted small">
+          Let Claude, ChatGPT or another app that supports MCP search and read your notes. Add this as a connector:{" "}
+          <code>{typeof window !== "undefined" ? `${location.origin}/api/mcp` : "/api/mcp"}</code> with a key below. Read-only keys can search and read; write keys can
+          also add pages and text. Every change shows in page history.
+        </p>
+        <ul className="list">
+          {aiKeys.map((k) => (
+            <li key={k.id}>
+              <span className="list-main">{k.name}</span>
+              <span className="muted small">{k.can_write ? "Read and write" : "Read only"} · last used {when(k.last_used_at)}</span>
+              <button className="text-btn danger" disabled={!!busy} onClick={run("revoke", () => api(`/keys/ai/${k.id}`, { method: "DELETE" }))}>Turn off</button>
+            </li>
+          ))}
+        </ul>
+        {aiMade ? (
+          <>
+            <pre className="recovery-key">{aiMade}</pre>
+            <p className="muted small">Copy this key into the AI app now. It is shown only once.</p>
+            <button className="btn secondary" onClick={() => (navigator.clipboard.writeText(aiMade), setAiMade(null))}>Copy and close</button>
+          </>
+        ) : (
+          <div className="settings-row">
+            <input className="input" value={aiName} onChange={(e) => setAiName(e.target.value)} placeholder="Name, e.g. Claude" />
+            <label className="muted small" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={aiWrite} onChange={(e) => setAiWrite(e.target.checked)} /> can write
+            </label>
+            <button className="btn secondary" disabled={!!busy} onClick={run("ai", async () => (await confirmWithPasskey(), setAiMade((await api<{ key: string }>("/keys/ai", { method: "POST", body: JSON.stringify({ name: aiName, canWrite: aiWrite }) })).key)))}>
+              Make a key
+            </button>
+          </div>
+        )}
 
         <h2>Export</h2>
         <p className="muted small">Download every page as a text file and every file under its real name, in one .zip.</p>

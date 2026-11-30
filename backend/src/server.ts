@@ -22,8 +22,9 @@ const FRONTEND = resolve(process.env.TA_FRONTEND ?? join(process.cwd(), "..", "f
 type Handler = (req: IncomingMessage, res: ServerResponse) => void;
 let api: Handler | null = null;
 let web: Handler | null = null;
+let mcp: ((req: IncomingMessage, res: ServerResponse) => Promise<unknown>) | null = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-let sync: { handleConnection: (ws: any, req: Request) => void } | null = null;
+let sync: { handleConnection: (ws: any, req: Request) => unknown } | null = null;
 
 async function bootApp() {
   // imported only now: opening the database needs the unlocked keys
@@ -64,6 +65,9 @@ async function bootApp() {
   });
   api = getRequestListener(app.fetch) as Handler;
   sync = new Hocuspocus(collabConfig);
+  const { setLiveSync } = await import("./store/ai.js");
+  setLiveSync(sync as never);
+  mcp = (await import("./mcp.js")).handleMcp;
   startJobs();
   announceSetupIfNeeded(`http://localhost:${PORT}`);
 }
@@ -119,6 +123,7 @@ export async function main() {
 
   const server = createServer((req, res) => {
     const url = req.url ?? "/";
+    if (mcp && (url === "/api/mcp" || url.startsWith("/api/mcp?"))) return void mcp(req, res);
     if (url.startsWith("/api/")) return (api ?? lockedHandler)(req, res);
     if (!api) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
@@ -132,7 +137,21 @@ export async function main() {
     if (!sync || !(req.url ?? "").startsWith("/sync")) return socket.destroy();
     wss.handleUpgrade(req, socket, head, (ws) => {
       const r = new Request(`http://localhost${req.url}`, { headers: req.headers as Record<string, string> });
-      sync!.handleConnection(ws, r);
+      // the sync engine only manages the connection; every message, close and pong has to be handed to it
+      const conn = sync!.handleConnection(ws, r) as unknown as {
+        handleMessage: (data: Uint8Array) => void;
+        handleClose: (e: { code: number; reason: string }) => void;
+        touch: () => void;
+      };
+      ws.on("message", (data: Buffer | ArrayBuffer | Buffer[]) => {
+        const buf = Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as ArrayBuffer);
+        conn.handleMessage(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+      });
+      ws.on("close", (code: number, reason: Buffer) => conn.handleClose({ code, reason: reason.toString() }));
+      ws.on("pong", () => conn.touch());
+      // keep idle connections alive (and let the engine notice dead ones)
+      const ping = setInterval(() => ws.readyState === ws.OPEN && ws.ping(), 15_000);
+      ws.on("close", () => clearInterval(ping));
     });
   });
   server.listen(PORT, HOST, async () => {
